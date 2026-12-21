@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Self-hosted personal AI teammate runtime",
-  "license": "AGPL-3.0-only",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=24.0.0"
   },

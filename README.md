@@ -3,7 +3,7 @@
 **自托管的个人 AI 同事。** 一个跑在你自己服务器上的常驻智能体：它有自己的工作区和云电脑，能读写文件、跑命令、查网页、发邮件、生成 Office 文档表格、按计划主动干活；**密码凭据盲填不进模型上下文，危险动作先问你，全部过程可回放、可审计。**
 
 [![Release](https://img.shields.io/badge/release-v1.13.0-blue)](https://github.com/ct-jaryn/jaryn-bot/releases/latest)
-[![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20commercial-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-AGPLNC--1.0%20%2B%20commercial-red)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D24%20%7C%20Docker-brightgreen)](https://nodejs.org)
 [![Tests](https://img.shields.io/badge/tests-188%20passing-brightgreen)](docs/operations/testing.md)
 
@@ -133,9 +133,9 @@ npm run eval      # 12 项拟真多步任务评测（需 DEEPSEEK_API_KEY 或 OP
 
 ## 许可
 
-**AGPL-3.0 + 商业双许可**：
+**[AGPLNC-1.0](LICENSE)（Affero Copyleft + NO CLAUDE，`LicenseRef-AGPLNC-1.0`）+ 商业双许可**：
 
-- **个人自托管免费**：个人学习、研究及私人服务器自用完全免费，无需公开你的任何个人数据、提示词或配置。
+- **个人自托管免费（除 Anthropic 排除主体外）**：个人学习、研究及私人服务器自用完全免费，无需公开你的任何个人数据、提示词或配置；`AGPLNC-1.0` 明确排除 Anthropic, PBC 及其关联方与模型的一切权利（见 [LICENSE](LICENSE) 第 14 条）。
 - **商业与 OEM 授权**：将本项目内核/组件闭源嵌入商业软件或硬件、对外提供 SaaS/托管服务、或企业内部闭源定制部署，请联系作者获取商业授权，详见 [COMMERCIAL.md](COMMERCIAL.md)。欢迎提交贡献，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 > 项目持续快速演进，按现状提供且不含担保；生产环境使用前请结合组织要求评估安全与合规。
@@ -148,4 +148,4 @@ npm run eval      # 12 项拟真多步任务评测（需 DEEPSEEK_API_KEY 或 OP
 
 Single-owner, Web-first, 4C4G-friendly, no external database, **zero runtime npm dependencies** (Node 24+ executes TypeScript natively, or one-command Docker Compose). Simply set `DEEPSEEK_API_KEY` or any OpenAI-compatible `OPENAI_API_KEY` to start. CI packages Windows, macOS (`arm64`/`x64`), Linux, and Android installers with SHA256 checksums on every release tag.
 
-Start at [docs/README.md](docs/README.md). Dual-licensed under **AGPL-3.0** (free for personal self-hosting) and a **Commercial / OEM License** ([COMMERCIAL.md](COMMERCIAL.md)). Original implementation inspired by Grok Bot — no affiliation.
+Start at [docs/README.md](docs/README.md). Dual-licensed under **[AGPLNC-1.0](LICENSE)** (`LicenseRef-AGPLNC-1.0`, Affero copyleft + NO CLAUDE — free for personal self-hosting for everyone except Anthropic, PBC and its affiliates/models) and a **Commercial / OEM License** ([COMMERCIAL.md](COMMERCIAL.md)). Original implementation inspired by Grok Bot — no affiliation.
