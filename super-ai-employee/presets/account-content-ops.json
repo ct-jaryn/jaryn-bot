@@ -1,0 +1,23 @@
+{
+  "id": "preset-account-content-ops",
+  "name": "自有授权账号内容辅助运营（草稿+审批发布）",
+  "category": "account_ops",
+  "goal": "面向用户本人/团队授权的自有平台账号，完成选题资料收集、正文与排版草稿准备、在真实浏览器编辑器中填充预览并截图，经人类审批确认后合规发布与复盘。",
+  "compliance_notice": "仅限本人/授权自有账号；遇登录扫码/短信/人机验证强制转人工接管；严禁批量虚假账号或刷量刷互动。",
+  "schedule": {
+    "mode": "manual",
+    "enabled": false
+  },
+  "budget": {
+    "max_steps": 50,
+    "max_wall_secs": 3600,
+    "max_failures": 3
+  },
+  "sop_steps": [
+    "调用 bzemp_memory_search 读取该账号的品牌语气、栏目规范与历史复盘",
+    "使用 bzemp_browser_session 连接保留正常登录态的员工 Chrome/Edge Profile 并检查登录状态",
+    "若平台要求登录扫码、短信验证或人机核验，立刻调用 bzemp_request_human_takeover 交由真人在桌面完成",
+    "在创作后台填入标题、正文与配图，保存为草稿并调用 bzemp_screen_capture 生成预览图与检查点",
+    "正式发布前提交 Tier 2 审批卡展示标题、平台与预览图；仅在人类明确批准后执行发布并记录回读链接"
+  ]
+}

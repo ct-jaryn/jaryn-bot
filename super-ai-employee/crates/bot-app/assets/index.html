@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>百智超级 AI 员工工作台 · Bot 2.0</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>百智超级 AI 员工（Bot 2.0 · Windows 正式桌面引擎）</h1>
+      <small class="subtitle">百智办公底座 · 5层9Crate模块化架构 · UIA+SoM看屏 · CDP浏览器 · HITL合规接管</small>
+    </div>
+    <div class="row">
+      <span class="pill"><span id="bzDot" class="dot"></span><span id="bzText">探测百智办公…</span></span>
+      <span class="pill" id="backendPill">桌面驱动：加载中</span>
+    </div>
+  </header>
+
+  <div id="tokenBar" class="card hidden">
+    <div class="row">
+      <input id="apiTokenInput" type="password" class="flex1" placeholder="服务端启用了 BZ_EMP_API_TOKEN，请在此输入令牌解锁控制台">
+      <button id="btnSaveToken">保存令牌并刷新</button>
+    </div>
+  </div>
+  <div id="hitlBanner" class="banner-hitl hidden"></div>
+  <div id="toast"></div>
+
+  <nav>
+    <button class="active" data-tab="tasks">长任务与派单</button>
+    <button data-tab="approvals">审批与接管</button>
+    <button data-tab="desktop">实时看屏 (SoM)</button>
+    <button data-tab="vault">Vault 凭据盲填</button>
+    <button data-tab="memory">记忆与策略护栏</button>
+    <button data-tab="events">审计时间线</button>
+  </nav>
+
+  <section id="tab-tasks">
+    <div class="grid">
+      <div class="card">
+        <h2>新建长任务</h2>
+        <div class="row gap-bottom">
+          <button class="sec" id="presetInstall">预设：安装软件</button>
+          <button class="sec" id="presetBrowser">预设：浏览器调研</button>
+          <button class="sec" id="presetOps">预设：自有账号内容辅助</button>
+        </div>
+        <label>任务名称</label>
+        <input id="tName" placeholder="例如：安装 VS Code 并核验启动">
+        <label>任务目标与验收标准</label>
+        <textarea id="tGoal" rows="4" placeholder="写明希望 AI 员工在 Windows 桌面上完成的目标与验收条件"></textarea>
+        <div class="grid">
+          <div>
+            <label>绑定百智办公项目（桌面围观）</label>
+            <select id="tProject"><option value="">CLI 独立模式 / 自动探测</option></select>
+          </div>
+          <div>
+            <label>调度模式</label>
+            <select id="tSchedule">
+              <option value="manual">手动触发</option>
+              <option value="daily">每日定时 (09:00)</option>
+              <option value="interval">每 60 分钟循环</option>
+              <option value="continuous">持续循环（冷却 60 秒）</option>
+            </select>
+          </div>
+        </div>
+        <button id="btnCreateTask">创建长任务</button>
+      </div>
+      <div class="card">
+        <div class="row"><h2>任务队列</h2><button class="sec" id="btnRefreshTasks">刷新</button></div>
+        <div id="taskList"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-approvals" class="hidden">
+    <div class="grid">
+      <div class="card"><h2>Tier 2 敏感操作审批单</h2><div id="approvalList"></div></div>
+      <div class="card">
+        <h2>HITL 人机验证 / 登录 / 支付接管工单</h2>
+        <small>遇到 CAPTCHA、扫码登录、2FA 或支付确认时自动冻结键鼠，由真人在桌面完成后点此恢复。</small>
+        <div id="takeoverList" class="gap-top"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-desktop" class="hidden">
+    <div class="card screen-box">
+      <div class="row gap-bottom">
+        <h2>正式桌面实时画面与 SoM 元素标注</h2>
+        <div class="row">
+          <input id="captureWinQuery" placeholder="可选：输入窗口名仅抓该窗口（留空抓全屏）" class="flex1">
+          <button id="btnCaptureSom">抓屏 + SoM</button>
+          <button class="sec" id="btnCaptureRaw">抓原图</button>
+          <button class="sec" id="btnRefreshWindows">刷新窗口</button>
+        </div>
+      </div>
+      <img id="screenImg" alt="点击上方按钮抓拍当前桌面画面">
+      <div id="somSummary" class="gap-top"></div>
+      <div id="windowList" class="gap-top"></div>
+    </div>
+  </section>
+
+  <section id="tab-vault" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>新增加密凭据（AES-256-GCM 盲填）</h2>
+        <small>模型永远看不到明文，只能按域名/应用白名单盲填；严禁存储银行卡 CVV。</small>
+        <label>别名（alias）</label><input id="vAlias" placeholder="例如：github_work">
+        <label>明文凭据</label><input id="vSecret" type="password" placeholder="输入密码或令牌">
+        <label>允许域名（逗号分隔）</label><input id="vDomains" placeholder="github.com, baizhi.cloud">
+        <label>允许桌面应用关键字（逗号分隔）</label><input id="vApps" placeholder="Edge, Chrome">
+        <button id="btnSaveVault">加密写入 Vault</button>
+      </div>
+      <div class="card"><h2>已存储凭据元数据</h2><div id="vaultList"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-memory" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>长期操作记忆检索（FTS5 + 中文 bigram）</h2>
+        <div class="row">
+          <input id="memQuery" class="flex1" placeholder="输入关键词搜索软件路径、SOP 或避坑经验">
+          <button id="btnSearchMem">检索</button>
+        </div>
+        <div id="memList"></div>
+      </div>
+      <div class="card">
+        <h2>确定性策略护栏（deny &gt; ask &gt; allow）</h2>
+        <div class="grid">
+          <select id="pEffect">
+            <option value="allow">allow（预批放行）</option>
+            <option value="ask">ask（强制审批）</option>
+            <option value="deny">deny（硬拒绝）</option>
+          </select>
+          <input id="pTool" placeholder="工具 glob，如 bzemp_software_manage">
+        </div>
+        <input id="pPrefix" placeholder="目标前缀（可选），如 Microsoft.">
+        <input id="pNote" placeholder="规则说明">
+        <button id="btnAddPolicy">添加策略规则</button>
+        <div id="policyList" class="gap-top"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-events" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>技能 SOP 模板与百智会话台账</h2>
+        <div id="skillList"></div>
+        <div id="sessionList" class="gap-top"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2>Append-Only 审计事件流</h2><button class="sec" id="btnRefreshEvents">刷新</button></div>
+        <div id="eventList"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="/assets/api.js"></script>
+<script src="/assets/views/tasks.js"></script>
+<script src="/assets/views/governance.js"></script>
+<script src="/assets/views/desktop.js"></script>
+<script src="/assets/views/vault_memory.js"></script>
+<script src="/assets/main.js"></script>
+</body>
+</html>

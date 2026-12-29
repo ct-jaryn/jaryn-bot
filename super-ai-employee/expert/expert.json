@@ -1,0 +1,20 @@
+{
+  "slug": "baizhi-super-employee",
+  "name": "百智超级 AI 员工",
+  "version": "2.0.0",
+  "description": "连接本地 bz-emp Rust 引擎，在正式 Windows 桌面上通过看画面(UIA+SoM)、键鼠、真实浏览器(CDP)、软件安装与长任务检查点安全完成电脑端各类工作。",
+  "tags": [
+    "Windows桌面",
+    "AI员工",
+    "长任务",
+    "Rust",
+    "浏览器自动化",
+    "HITL接管"
+  ],
+  "prompt_path": "agent/expert.md",
+  "depends_on": {
+    "skills": [],
+    "connectors": [],
+    "rules": []
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "baizhi-employee": {
+      "command": "bz-emp",
+      "args": [
+        "mcp"
+      ],
+      "required": true
+    }
+  }
+}

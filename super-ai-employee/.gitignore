@@ -1,0 +1,8 @@
+/target/
+/dist/
+/data/
+*.db
+*.db-wal
+*.db-shm
+vault.key
+.DS_Store

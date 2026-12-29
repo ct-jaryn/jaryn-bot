@@ -1,0 +1,22 @@
+{
+  "id": "preset-install-software",
+  "name": "Windows 软件安装与环境就绪",
+  "category": "software_install",
+  "goal": "检查目标软件是否已安装；若未安装，优先通过 winget 官方源静默安装并校验版本与启动正常，全程遵循 Tier 2 安装审批。",
+  "schedule": {
+    "mode": "manual",
+    "enabled": false
+  },
+  "budget": {
+    "max_steps": 25,
+    "max_wall_secs": 1800,
+    "max_failures": 3
+  },
+  "sop_steps": [
+    "调用 bzemp_software_manage(action='list') 检查目标软件是否已在系统存在",
+    "调用 bzemp_software_manage(action='search', query='<软件名>') 确认官方 winget 包 ID 与发布者",
+    "调用 bzemp_software_manage(action='install', package_id='<官方ID>') 提交 Tier 2 审批并在批准后静默安装",
+    "调用 bzemp_shell_exec 运行只读版本核验命令或启动软件并用 bzemp_desktop_inspect 验证主窗口就绪",
+    "写入最终检查点并将安装路径沉淀到 bzemp_memory_save"
+  ]
+}

@@ -1,0 +1,62 @@
+name: Super AI Employee (Bot 2.0) Windows Build & Verify
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "super-ai-employee/**"
+      - ".github/workflows/super-ai-employee-windows.yml"
+  pull_request:
+    paths:
+      - "super-ai-employee/**"
+      - ".github/workflows/super-ai-employee-windows.yml"
+  workflow_dispatch:
+
+jobs:
+  windows-build-and-verify:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: super-ai-employee
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable toolchain with Clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Run Bot 2.0 Architecture Fitness Gate
+        run: |
+          python scripts/check-arch.py --self-test
+          python scripts/check-arch.py
+
+      - name: Run Workspace Unit & Integration Tests
+        env:
+          RUSTFLAGS: "-D warnings"
+          BZ_EMP_MOCK_DESKTOP: "1"
+        run: cargo test --workspace --locked
+
+      - name: Run Strict Clippy Gate
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build Windows Release Binary & Expert Package
+        run: powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
+
+      - name: Generate SHA256 Checksums
+        run: |
+          Get-FileHash dist/bz-emp.exe, dist/baizhi-employee-expert.zip -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
+            Out-File -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: baizhi-employee-windows-x64
+          path: |
+            super-ai-employee/dist/bz-emp.exe
+            super-ai-employee/dist/baizhi-employee-expert.zip
+            super-ai-employee/dist/SHA256SUMS.txt

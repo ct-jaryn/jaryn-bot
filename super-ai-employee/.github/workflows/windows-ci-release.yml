@@ -1,0 +1,56 @@
+name: Bot 2.0 Windows Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows-build-and-verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable toolchain with Clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Run Bot 2.0 Architecture Fitness Gate
+        shell: pwsh
+        run: python scripts/check-arch.py
+
+      - name: Run Workspace Unit & Integration Tests
+        shell: pwsh
+        env:
+          RUSTFLAGS: "-D warnings"
+          BZ_EMP_MOCK_DESKTOP: "1"
+        run: cargo test --workspace --locked
+
+      - name: Run Strict Clippy Gate
+        shell: pwsh
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build Windows Release Binary & Expert Package
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
+
+      - name: Generate SHA256 Checksums
+        shell: pwsh
+        run: |
+          Get-FileHash dist/bz-emp.exe, dist/baizhi-employee-expert.zip -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
+            Out-File -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: baizhi-employee-windows-x64
+          path: |
+            dist/bz-emp.exe
+            dist/baizhi-employee-expert.zip
+            dist/SHA256SUMS.txt

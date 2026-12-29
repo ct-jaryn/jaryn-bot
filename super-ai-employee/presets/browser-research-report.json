@@ -1,0 +1,23 @@
+{
+  "id": "preset-browser-research-report",
+  "name": "真实浏览器长周期调研与周报产出",
+  "category": "browser_research",
+  "goal": "使用正式桌面 Chrome/Edge (CDP) 按清单访问目标公开站点与后台，逐页提取结构化信息并分阶段落盘检查点，汇总生成中文 Markdown 调研周报。",
+  "schedule": {
+    "mode": "daily",
+    "time": "09:00",
+    "enabled": false
+  },
+  "budget": {
+    "max_steps": 60,
+    "max_wall_secs": 3600,
+    "max_failures": 3
+  },
+  "sop_steps": [
+    "调用 bzemp_browser_session(action='ensure') 确认正式桌面浏览器 CDP 会话可用",
+    "按目标站点清单依次 navigate 与 read_dom/extract；若遇登录过期或人机验证，立即调用 bzemp_request_human_takeover",
+    "每完成 3 个站点调用 bzemp_task_checkpoint 持久化中间笔记，避免长上下文丢失",
+    "整理去重后的结构化中文报告并写入任务工作区 output/ 目录",
+    "调用 bzemp_memory_save 记录关键站点结构变化，向用户交付报告摘要与链接"
+  ]
+}

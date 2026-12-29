@@ -1,0 +1,19 @@
+[package]
+name = "bot-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "bz-emp"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+bot-baizhi = { path = "../bot-baizhi" }
+bot-browser = { path = "../bot-browser" }
+bot-core = { path = "../bot-core" }
+bot-runtime = { path = "../bot-runtime" }
+bot-store = { path = "../bot-store" }
+serde_json.workspace = true
+tiny_http.workspace = true
