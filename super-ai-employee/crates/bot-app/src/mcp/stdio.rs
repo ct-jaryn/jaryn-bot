@@ -30,10 +30,10 @@ pub fn handle_rpc_request(rt: &Runtime, pipe: &ToolPipeline, req: &Value) -> Val
     let mut resp = json!({"jsonrpc": "2.0", "id": req["id"]});
     match req["method"].as_str().unwrap_or("") {
         "initialize" => {
-            let ver = match req["params"]["protocolVersion"].as_str() {
-                Some(v @ ("2024-11-05" | "2025-03-26" | "2025-06-18")) => v,
-                _ => "2025-03-26",
-            };
+            let ver = req["params"]["protocolVersion"]
+                .as_str()
+                .filter(|v| matches!(*v, "2024-11-05" | "2025-03-26" | "2025-06-18"))
+                .unwrap_or("2025-03-26");
             resp["result"] = json!({
                 "protocolVersion": ver,
                 "capabilities": {"tools": {}},
