@@ -135,3 +135,14 @@ pub trait PolicyStore {
 - 禁止随意加白名单绕过门禁；
 - 唯一允许的文件行数豁免为 `crates/bot-desktop/src/win32/ffi.rs`（≤ 350 行，因其为纯 C ABI 声明表）；
 - 若未来出现必须超限的特殊模块，须在 `docs/bot2/02-modularity-and-anti-bloat.md` 登记豁免理由与收敛截止期。
+
+---
+
+## 4. Bot 2.1 演进期间的防臃肿扩展约定（Phase 6 ~ Phase 9）
+
+随着 `07`（双脑）、`08`（拟人动力学与虚拟 HID）、`09`（四层认知记忆）进入实施阶段，防臃肿门禁同步演进并**绝不放宽**：
+
+1. **DAG 增量规则**：Phase 6 引入 L3 `crates/bot-brain` 时，在 `scripts/check-arch.py` 的 `ALLOWED_INTERNAL_DEPS` 中仅登记 `"bot-brain": {"bot-core"}`，严禁 `bot-brain` 与 `bot-baizhi` 横向互引；
+2. **拟人引擎模块化切分**：`crates/bot-desktop/src/human/` 严格按 `rhythm.rs`、`mouse_kinematics.rs`、`keyboard_dynamics.rs`、`player.rs` 拆分为 4 个独立文件（单文件 ≤ 220 行、单函数 ≤ 60 行），参数统一收拢为具名 `HumanProfile` Struct（严禁超 6 参数签名）；
+3. **虚拟 HID 驱动物理隔离**：Windows UMDF2 VHF 驱动位于 `super-ai-employee/drivers/bz-vhid/`，与单二进制 Rust Workspace 物理隔离，不影响 `bz-emp` 零外部依赖构建；
+4. **0 空表铁律延续**：`10-config-protocol-and-driver-spec.md` 中的 Migration v2 增量表严禁提前建空壳，必须在对应 Phase 同步提交完整的 `bot-store::repo::*` 读写与主链路调用。

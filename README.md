@@ -107,7 +107,7 @@ node packages/cli/src/index.ts serve --home ./data-home --port 8787
 | [运维指南](docs/operations/deployment.md) | [部署](docs/operations/deployment.md) · [自动打包](docs/operations/release.md) · [安全](docs/operations/security.md) · [测试](docs/operations/testing.md) · [排错](docs/operations/troubleshooting.md) |
 | [设计档案](docs/design/architecture.md) | [架构](docs/design/architecture.md) · [决策与边界](docs/design/decisions.md) · [能力审计](docs/design/audit.md) |
 | [更新记录](CHANGELOG.md) | 各版本变更记录 |
-| [Windows 超级 AI 员工子项目](super-ai-employee/README.md) | Rust 单二进制 `bz-emp`（Bot 2.0 · 5 层 9 Crate），以本地百智办公为底座驱动正式 Windows 桌面执行长任务；详见 [Bot 2.0 研发蓝图](super-ai-employee/docs/bot2/README.md) |
+| [Windows 超级 AI 员工子项目](super-ai-employee/README.md) | Rust 单二进制 `bz-emp`（Bot 2.0 · 5 层 9 Crate 基线 + Bot 2.1 双脑可选/全虚拟拟人键鼠/轻量认知记忆蓝图），原生驱动正式 Windows 桌面执行长任务；详见 [Bot 2.0 / 2.1 研发蓝图](super-ai-employee/docs/bot2/README.md) |
 
 ## 开发与校验
 

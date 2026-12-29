@@ -1,6 +1,8 @@
-# 04 · 百智办公双向桥接与长任务编排设计
+# 04 · 百智办公可选桥接与长任务编排设计
 
-本文档定义 Bot 2.0 的 **L3 层**（`crates/bot-baizhi` 与 `crates/bot-runtime::orchestrator`）：如何以本地**百智办公（MonkeyAI）**为智能底座，稳定、抗中断地驱动跨小时/跨天的正式 Windows 桌面长任务。
+> **架构定位演进说明**：在 v2.0.0 基线中，`bot-baizhi` 作为默认外部大脑承载智能调度；从 **Bot 2.1（Phase 6）** 起，百智办公重构为**双脑体系中的可选大脑与可选外部能力插件**——当用户未配置自有 LLM API 时无缝借脑百智办公，当用户配置了自有 LLM/VLM 时则可完全脱离百智独立运行或以 `Hybrid` 混合模式按需调用百智能力。完整双脑路由与自有大脑设计详见 [07 · 双大脑可插拔架构与不断链长任务自治设计](07-dual-brain-and-autonomy-design.md)。
+
+本文档定义 `crates/bot-baizhi`（百智办公双向桥接协议）与 `crates/bot-runtime::orchestrator`（长任务状态机与编排服务）。
 
 ---
 
@@ -113,3 +115,16 @@ stateDiagram-v2
 2. **记忆检索策略（`bot-store::repo::memory`）**：
    - 写入记忆时自动计算连续汉字 2-gram 存入 `bigrams` 列并同步至 `memories_fts`（`unicode61`）；
    - 检索优先走 FTS5 `BM25` 排序，无命中时自动降级 `LIKE` 模糊兜底；每轮派单最多注入 5 条高相关记忆，严格控制上下文体积。
+   - **Bot 2.1 演进方向**：将上述平铺 KV 升级为单文件 SQLite 四层认知记忆（工作记忆 + 自动情景/视觉行动记忆 + FTS5/可选 `int8` 向量混合语义检索 + 程序性 SOP 与后台睡眠整理），详见 [09 · 轻量级四层认知记忆与资源自清理设计](09-lightweight-cognitive-memory.md)。
+
+---
+
+## 5. Bot 2.1 长任务编排审计加固清单（衔接 Phase 6 / Phase 9）
+
+结合 v2.0.0 全仓源码审计结果，长任务编排层在演进至双脑架构时同步修复以下 5 项实测短板：
+
+1. **派发器抽象为 `BrainRouter`**：`dispatch_svc.rs` 不再硬编码直调 `bot_baizhi::dispatch_or_continue`，而是按 `brain.toml` 策略（`auto` / `native_llm` / `baizhi_fallback` / `hybrid`）路由至 `NativeLlmBrain` 或 `BaizhiBrainAdapter`。
+2. **短心跳租约替代 3600s 静态租约**：将 `claim_lease` 初始 TTL 缩短为 `60s` 并由执行线程每 `20s` 续租，确保进程异常崩溃重启后 `recovery.rs` 在分钟级内自愈续跑（避免旧版 1 小时内重启无法识别残留 `running` 任务的盲区）。
+3. **真正强制执行 `max_wall_secs` 与后台 `is_background` 语义**：在 `dispatch_svc` 与 `NativeLlmBrain` 循环中强制校验 `budget.max_wall_secs`；后台调度器线程触发工具调用时透传 `is_background = true`，配合任务级细粒度预批策略包实现“读/草稿无人值守、发布按策略把关”。
+4. **分级失败自动退避重试**：区分瞬态错误（网络抖动/限流 → 指数退避自动重试）、界面漂移（切视觉兜底 + 反思重规划）与需人工干预错误（扫码/验证码 → HITL），不再“一错即停 `paused`”。
+5. **修复 HITL `https://` Webhook 静默失败**：随着 `ureq` 开启纯 Rust `rustls` TLS，`hitl_svc.rs` 向飞书/企业微信/钉钉等 HTTPS Webhook 发送人工接管提醒将完整可用。

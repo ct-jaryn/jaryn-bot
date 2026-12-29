@@ -1,6 +1,6 @@
-# 01 · Bot 2.0 架构蓝图与 Crate 分层契约
+# 01 · Bot 2.0 / 2.1 架构蓝图与 Crate 分层契约
 
-本文档定义 Bot 2.0（`baizhi-employee` Cargo Workspace）的**物理分层结构、依赖有向无环图（DAG）、每个 Crate 的职责与禁止项**，以及从 1.0 单体代码向 2.0 模块化工程的精确迁移映射。
+本文档定义 `baizhi-employee` Cargo Workspace 的**物理分层结构、依赖有向无环图（DAG）、每个 Crate 的职责与禁止项**，以及面向 Bot 2.1（双脑解耦、全虚拟化拟人键鼠与轻量认知记忆）的增量架构演进预留。
 
 ---
 
@@ -153,18 +153,18 @@ super-ai-employee/
 
 ---
 
-## 4. 1.0 → 2.0 精确拆解迁移映射表
+## 4. Bot 2.1 增量架构演进预留（Phase 6 ~ Phase 9）
 
-| 1.0 源文件 | 目标 2.0 落点 | 预期最大单文件降幅 |
-| :--- | :--- | :--- |
-| `src/schema.rs` (493 行) | `bot-core::{ids,time}` + `bot-store::{conn,migrations,repo/*}` | 493 → ≤ 200 行 |
-| `src/policy.rs` (526 行) | `bot-core::risk` + `bot-policy::{tier3_guard,shell_classify,glob,evaluator}` | 526 → ≤ 160 行 |
-| `src/vault.rs` (327 行) | `bot-vault::{keystore,cipher,domain_guard,service}` + `bot-store::repo::vault` | 327 → ≤ 120 行 |
-| `src/som.rs` + `src/desktop/*` (1,469 行) | `bot-core::desktop_types` + `bot-desktop::{driver,som,mock,win32/*}` | 715 → ≤ 220 行 |
-| `src/browser.rs` (311 行) | `bot-browser::{detect,session,cdp,dom_scripts,actions}` | 311 → ≤ 120 行 |
-| `src/monkeyai.rs` (567 行) | `bot-baizhi::{locator,transport,codec,watcher,dispatcher}` | 567 → ≤ 180 行 |
-| `src/orchestrator.rs` (856 行) | `bot-runtime::orchestrator/{8 个小服务}` | 856 → ≤ 160 行 |
-| `src/mcp_server.rs` (704 行) | `bot-runtime::{pipeline,tools/*}` + `bot-app::mcp::stdio` | 704 → ≤ 180 行 |
-| `src/web.rs` + `console.html` (1,011 行) | `bot-app::web/{auth,server,routes/*}` + `assets/{7 模块}` | 530 → ≤ 150 行 |
-| `src/main.rs` (295 行) | `bot-app::{main,cli/*}` | 295 → ≤ 120 行 |
-| `src/tests.rs` (781 行) | 下沉至 9 个 Crate 内单元测试 + `crates/bot-app/tests/` 集成套件 | 781 → 每文件 ≤ 220 行 |
+> 以下为**演进预留设计**（v2.0.0 仍严格按上述 5 层 9 Crate 基线通过 `scripts/check-arch.py` 校验；编码进入对应 Phase 时再同步更新 `Cargo.toml` 与 `ALLOWED_INTERNAL_DEPS`）。
+
+### 4.1 新增 L3 Crate 预留：`crates/bot-brain`（与 `bot-baizhi` 同层零耦合）
+- **定位**：承载自有 LLM/VLM 直连客户端（`ureq` 开启纯 Rust `rustls` TLS）、视觉帧压缩与 dHash 去重管线、Plan-Observe-Act-Verify-Reflect 自主循环与双脑路由（`BrainRouter`）。
+- **DAG 契约**：`bot-brain` 仅允许依赖 `bot-core`；**严禁**依赖 `bot-baizhi`、`bot-store` 或 `bot-desktop`；`bot-baizhi` 降级为可选大脑 Provider 与可选能力插件，两者通过 `bot-core::brain::BrainProvider` Trait 在 `bot-runtime` 装配解耦。详见 [07 · 双大脑可插拔架构与不断链长任务自治设计](07-dual-brain-and-autonomy-design.md)。
+
+### 4.2 L2 桌面输入分层预留：`bot-desktop::human` + `InputBackend` + `drivers/bz-vhid/`
+- **Crate 内模块化**：在 `crates/bot-desktop/src/` 下新增纯 Rust、零 OS 依赖的 `human/` 子模块（OU 节律漂移、Fitts 弯曲鼠标运动学、键盘 Dwell/Flight 节律、可中断帧播放器，每文件 ≤ 220 行）与 `input_backend.rs`（`InputBackend` Trait 统一抽象 `Win32SendInputBackend` / `VirtualHidVhfBackend` / 预留 `ExternalBleHidBackend`）。
+- **独立驱动子目录**：纯软件全虚拟化 HID 键鼠驱动（Windows UMDF2 VHF）独立置于 `super-ai-employee/drivers/bz-vhid/`，通过受 ACL 保护的设备接口与 `bz-emp` 通信，不侵入单二进制 Rust Workspace 编译链。详见 [08 · 全虚拟化键鼠模拟与真人生物力学动力学设计](08-virtual-hid-and-humanized-input.md)。
+
+### 4.3 L1 轻量认知记忆与治理硬化预留
+- **`bot-store` 增量表（按需在 Phase 8/9 落地，保持 0 空表）**：新增 `episodes`（情景与视觉行动轨迹）、`memory_vectors`（可选 `int8` 量化语义向量 BLOB）、`goal_nodes` / `goal_reflections`（跨天不断链目标树），以及全链路磁盘配额 GC（截图/工作区/WAL）。详见 [09 · 轻量级四层认知记忆与资源自清理设计](09-lightweight-cognitive-memory.md)。
+- **`bot-vault` Windows 加固预留**：在 `keystore.rs` 预留 Windows DPAPI（`CryptProtectData`）主密钥加密封装，替代当前明文 hex `vault.key` 落盘，并在 `desktop_keyboard` 盲填路径强制从 `DesktopDriver` 核验当前真实前台进程。

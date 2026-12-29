@@ -1,27 +1,17 @@
 # 百智超级 AI 员工 · Bot 2.0 研发计划与架构设计总览
 
-> 版本定位：Bot 2.0（在现有 `super-ai-employee/` 1.0 原型上原地演进升级）  
-> 核心原则：**百智办公底座双向驱动 × 正式 Windows 桌面原生执行 × 5 层 9 Crate 严格模块化 × 防臃肿硬门禁 × HITL 合规接管**
+> 版本定位：Bot 2.0（v2.0.0 9-Crate 基线已落地）→ **Bot 2.1 演进设计（双脑可插拔 × 全虚拟化拟人键鼠 × 轻量四层认知记忆）**  
+> 核心原则：**自有 LLM/VLM 与百智办公双脑可选 × 正式 Windows 桌面拟人化/全虚拟 HID 执行 × 5 层严格模块化 × 防臃肿硬门禁 × HITL 合规接管**
 
 ---
 
-## 1. 为什么要启动 Bot 2.0 架构升级？
+## 1. 架构定位与防臃肿核心原则
 
-1.0 原型（`baizhi-employee v0.1.0`）已跑通核心概念验证：单二进制 4.6 MB、零警告离线构建、11 组全链路测试全绿，并已实测连通本机真实百智办公 `monkeyai-mcp`。但对 1.0 源码（合计 6,859 行 / 14 个 `.rs` 文件 + 481 行单页前端）的实证审计暴露了明确的**单体聚合膨胀风险**：
-
-| 1.0 文件 | 行数 | 函数数 | 暴露的结构性问题 | Bot 2.0 治理方案 |
-| :--- | ---: | ---: | :--- | :--- |
-| `src/orchestrator.rs` | 856 | 16 | 任务/检查点/审批/接管/Prompt/派单/调度 7 职责混杂 | 拆为 `bot-runtime::orchestrator/` 下 7 个单职责小服务（每文件 ≤ 160 行） |
-| `src/tests.rs` | 781 | 12 | 所有层级测试堆叠于单文件，难以分模块独立回归 | 按 Crate 下沉各层单元测试 + `crates/bot-app/tests/` 端到端集成测试 |
-| `src/desktop/win32.rs` | 715 | 35 | Win32 FFI、截屏、窗口、键鼠、UIA、winget、Shell 混杂 | 拆为 `bot-desktop::win32/` 下 8 个子模块（每文件 ≤ 180 行） |
-| `src/mcp_server.rs` | 704 | 3 | 仅 3 函数承载 704 行，含 ~350 行巨型 `match` 分发 | 引入 `ToolHandler + ToolRegistry + ToolPipeline`，按 7 域拆工具文件 |
-| `src/monkeyai.rs` | 567 | 12 | 传输层、解码容错、轮询监测、业务派单紧耦合 | 独立为 `bot-baizhi` Crate，拆为 5 个子模块 |
-| `src/web.rs` | 530 | 8 | 鉴权中间件、HTTP 协议与 20 条业务路由混于巨型 `match` | 拆为 `bot-app::web/`（`auth`、`server`、4 个分域路由模块） |
-| `src/policy.rs` | 526 | 12 | Tier 3 红线、Shell 分类、Glob 与 SQLite 访问耦合 | 独立为 `bot-policy` Crate（无状态纯核心 + `PolicyStore` Trait 注入） |
-| `src/schema.rs` | 493 | 16 | 时间算法、ID、DDL 与 FTS5 读写全在一个文件 | 基础算法入 `bot-core`；数据库按域拆为 `bot-store::repo/*` |
-| `src/console.html` | 481 | — | HTML、CSS、API 封装与 6 视图逻辑塞在同一单文件 | 拆为 `assets/` 多文件模块（`index.html`/`style.css`/`api.js`/`views/*.js`）编译期嵌入 |
-
-同时结合 `RSI-3.0/CONSTITUTION.md` 复盘的自主迭代教训（单进程膨胀至 13.8 万行、81 张零行表），Bot 2.0 确立的核心策略是：**在引入更多 Windows 长任务能力之前，先用物理 Crate 边界 + Trait 契约 + 自动化防臃肿门禁把模块化结构锁死。**
+`baizhi-employee`（`bz-emp`）已完成从早期单体原型向 **5 层 9 Crate 单二进制 Rust Workspace（v2.0.0）** 的模块化收口，现以 **Bot 2.1（Phase 6～9）** 为演进主线推进四大方向：
+- **双脑可插拔解耦**：自有 LLM/VLM 多模态大脑与百智办公（`monkeyai-mcp`）平级抽象，有自有模型时独立直连、无自有模型时自动借脑百智办公、两者兼具时混合协作；
+- **全虚拟化拟人键鼠**：真人生物力学动力学（OU 节律漂移 + Fitts 弯曲轨迹 + 键盘波动节律）叠加三级 `InputBackend`（零驱动逐帧 `SendInput` / 纯软件 UMDF2 VHF 虚拟 HID / 可选 BLE HID）；
+- **轻量四层认知记忆与磁盘自清理**：单文件 SQLite 记住“看过什么、做过什么”，兼顾专业召回与宿主机极轻开销；
+- **自动化防臃肿门禁**：生产 `.rs` ≤ 300 行、单函数 ≤ 60 行、0 空表、严格 DAG 依赖，从编译期与门禁层杜绝长期演进熵增。
 
 ---
 
@@ -97,7 +87,11 @@ flowchart TD
 | 03 | [Windows 正式桌面与浏览器执行引擎设计](03-windows-execution-engine.md) | `win32/` 8 子模块详设、Per-Monitor DPI v2、中文输入与剪贴板安全通道、UIA+SoM 联合感知、真实 Chrome/Edge CDP 5 模块设计与保活方案 |
 | 04 | [百智办公双向桥接与长任务编排设计](04-baizhi-bridge-and-long-tasks.md) | `bot-baizhi` 5 子模块协议、512 KiB/401 兜底与窗口复用、7 域编排服务、长任务状态机、检查点/预算熔断与技能记忆引擎 |
 | 05 | [安全策略、Vault 盲填与 HITL 人机接管规范](05-safety-vault-hitl.md) | Tier 0~3 确定性策略引擎、人机验证/扫码/2FA/支付 HITL 接管全时序、Human-Lock 锁、Vault 盲填防钓鱼与自有账号合规运营规范 |
-| 06 | [Bot 2.0 分阶段研发计划与验收里程碑](06-rd-roadmap-and-milestones.md) | Phase 0 ~ Phase 5 完整 WBS 任务分解、依赖关系、风险回退预案、测试分层矩阵与 Windows 真机验收清单 |
+| 06 | [Bot 2.0 / 2.1 分阶段研发计划与验收里程碑](06-rd-roadmap-and-milestones.md) | Phase 0 ~ Phase 5（v2.0.0 基线）与 Phase 6 ~ Phase 9（双脑/虚拟 HID 拟人键鼠/四层记忆/不断链长目标）完整 WBS 与 DoD |
+| 07 | [双大脑可插拔架构与不断链长任务自治设计](07-dual-brain-and-autonomy-design.md) | 自有 LLM/VLM 直连大脑 + 百智办公可选降级/能力插件（`auto`/`native_llm`/`baizhi_fallback`/`hybrid`）、真多模态视觉闭环、Goal Graph 跨天不断链引擎 |
+| 08 | [全虚拟化键鼠模拟与真人生物力学动力学设计](08-virtual-hid-and-humanized-input.md) | OU 动态节律漂移、Fitts 定律弯曲鼠标轨迹/微震颤/过冲回拉、键盘 Dwell/Flight 节律、`InputBackend` 三级虚拟化后端（`Win32SendInput` / UMDF2 VHF 纯软件虚拟 HID / 可选 BLE HID）与急停看门狗 |
+| 09 | [轻量级四层认知记忆与资源自清理设计](09-lightweight-cognitive-memory.md) | 单文件 SQLite 四层记忆（工作 / 情景视觉行动 / FTS5+可选 int8 向量语义 / 程序性 SOP）、睡眠整理与全链路磁盘 GC 防爆设计 |
+| 10 | [Bot 2.1 工程落地规格手册](10-config-protocol-and-driver-spec.md) | `brain.toml`/`input.toml`/`memory.toml` 完整 Schema、UMDF2 VHF 复合 HID 报告结构与 IOCTL 协议、4 档动力学参数矩阵、Migration v2 DDL 与增量 HTTP API |
 
 ---
 
@@ -105,4 +99,5 @@ flowchart TD
 
 - **演进路径**：在当前 `super-ai-employee/` 原地演进升级为 Bot 2.0 Cargo Workspace；
 - **防臃肿门禁标准**：生产 `.rs` ≤ 300 行（`win32/ffi.rs` ≤ 350 行）、生产函数 ≤ 60 行、前端单模块 ≤ 250 行；
-- **落地进度（v2.0.0）**：Phase 0 ~ Phase 4 已全部编码落地并完成全仓深度走读与 20 项安全/并发/Windows 兼容性整改（当前 95 个生产 `.rs` 文件、均 89.5 行、最大 281 行 ≤ 300；8 个前端文件最大 169 行 ≤ 250；全工作区 14 项跨平台测试与零警告 Release 编译全绿），现由根级 GitHub Actions 工作流（`../../.github/workflows/super-ai-employee-windows.yml`）持续执行 `windows-latest` MSVC 编译与 Clippy 门禁。
+- **落地进度（v2.0.0 基线）**：Phase 0 ~ Phase 4 已全部编码落地并完成全仓深度走读与 20 项安全/并发/Windows 兼容性整改（当前 95 个生产 `.rs` 文件、均 89.5 行、最大 281 行 ≤ 300；8 个前端文件最大 169 行 ≤ 250；全工作区 14 项跨平台测试与零警告 Release 编译全绿），现由根级 GitHub Actions 工作流（`../../.github/workflows/super-ai-employee-windows.yml`）持续执行 `windows-latest` MSVC 编译与 Clippy 门禁；
+- **演进设计定稿（Bot 2.1 · Phase 6~9 预留）**：已完成 `07`（自有 LLM/VLM 与百智办公双脑解耦 + Goal Graph 不断链引擎）、`08`（真人生物力学键鼠动力学 + UMDF2 VHF 全软件虚拟化 HID 驱动架构）、`09`（单 SQLite 四层轻量认知记忆与磁盘 GC）与 `10`（配置 Schema / HID 字节协议 / 动力学参数矩阵 / Migration v2 DDL 落地规格）全套详设，待按 Phase 6 → Phase 9 依次编码落地并保持 `check-arch.py` 全绿。

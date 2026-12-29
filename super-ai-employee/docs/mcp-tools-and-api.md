@@ -58,3 +58,12 @@
 | `GET` / `POST` | `/api/skills` 与 `/api/skills/delete` | 列出、保存或删除可复用技能 SOP |
 | `GET` / `POST` | `/api/sessions` 与 `/api/sessions/archive` | 查看或归档百智办公桌面会话台账 |
 | `GET` | `/api/events` | 查询 append-only 审计事件流 |
+
+---
+
+## 3. Bot 2.1 接口与多模态演进预留（尚未注册入当前 v2.0.0 代码）
+
+> **门禁说明**：上方第 1 节的 17 个工具与第 2 节的 HTTP 路由代表当前 **v2.0.0 已实现并受 `scripts/check-arch.py` 双向校验**的精确契约。Bot 2.1（Phase 6～9）规划的以下扩展将在对应 Phase 编码落地时再并入正式契约表（完整规格见 [10-config-protocol-and-driver-spec.md](bot2/10-config-protocol-and-driver-spec.md)）：
+> - **MCP 视觉多模态内联**：当配置开启 `mcp_inline_image = true` 时，截屏类工具除返回 `type: "text"` JSON 外，同步附带标准 MCP `type: "image"` 内容块；
+> - **百智办公可选能力委托**：在 `hybrid` 双脑模式下，计划向自有大脑按需开放百智委托子任务能力（见 [07-dual-brain-and-autonomy-design.md](bot2/07-dual-brain-and-autonomy-design.md) §6）；
+> - **增量控制台 API**：预留 `/api/brain/status`、`/api/brain/config`、`/api/input/status`、`/api/input/profile`、`/api/memory/episodes`、`/api/maintenance/gc` 与 `/api/tasks/goals`。

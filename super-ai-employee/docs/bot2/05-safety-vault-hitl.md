@@ -89,3 +89,16 @@ sequenceDiagram
   - 配置 `BZ_EMP_API_TOKEN` 时采用恒定时间字节比对校验 `Authorization: Bearer <token>`，前端内置令牌解锁条与受鉴权 Blob 截图加载；
   - 前端拆分静态资源后启用严格 `Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:`、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`；
   - `/api/desktop/screenshot` 强制校验单段 `.png` 文件名，彻底阻断路径穿越。
+
+---
+
+## 6. Bot 2.1 双脑同权受限与虚拟 HID 安全纵深
+
+1. **双脑模式零安全降级**：无论由自有 `NativeLlmBrain` 直接在进程内执行，还是由外部百智办公经 `bz-emp mcp` 回调，所有桌面、浏览器、Shell、软件与凭据动作都**必须**经由同一个 `ToolPipeline` 与 `bot-policy` 确定性门禁，治理写接口同样对内置大脑物理隔离；
+2. **拟人轨迹毫秒级急停与防卡键保护**：
+   - `HumanizedInputEngine` 的帧调度器每发射 1 帧均以原子读取校验 `human_lock_active` 与急停热键（默认 `Ctrl+Alt+Pause`），命中后 15ms 内停止并调用 `InputBackend::release_all()`；
+   - `VirtualHidVhfBackend`（Level 1 UMDF2 VHF 驱动）设备接口启用严格 SDDL ACL（拒绝低完整性/沙盒进程打开），并在驱动端内置 **500ms Dead-Man's Switch 看门狗**，即使 `bz-emp.exe` 异常崩溃也能瞬间自动抬起全部按键与鼠标按钮；
+3. **Vault 盲填 Windows 纵深加固（Phase 8）**：
+   - 主密钥文件 `<data_dir>/vault.key` 在 Windows 上演进为通过 **DPAPI（`CryptProtectData`）** 加密绑定当前系统用户，替换 v2.0.0 明文 hex 文件落盘；
+   - `desktop_keyboard` 通道盲填不再仅信模型入参，强制从 `DesktopDriver` 实时核验当前前台窗口真实进程名命中 `allowed_apps` 白名单；盲填过程强制跳过剪贴板且不向审计日志回显任何击键明细；
+4. **HTTPS Webhook 提醒可达性修复（Phase 6）**：伴随 `ureq` 开启纯 Rust `rustls` TLS，HITL 接管通知可直接安全投递至飞书/企业微信/钉钉等 `https://` Webhook，不再静默失败。

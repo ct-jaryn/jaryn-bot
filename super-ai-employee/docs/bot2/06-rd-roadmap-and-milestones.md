@@ -1,6 +1,6 @@
-# 06 · Bot 2.0 分阶段研发计划与验收里程碑
+# 06 · Bot 2.0 / 2.1 分阶段研发计划与验收里程碑
 
-本文档是 **Bot 2.0（`super-ai-employee/` 原地演进为 5 层 9 Crate Cargo Workspace）** 的可执行研发路线图，按 **Phase 0 → Phase 5** 严格递增推进。**每个 Phase 结束必须达成独立的编译全绿、测试全绿与防臃肿门禁通过，严禁半成品跨阶段堆积。**
+本文档是 **Bot 2.0（v2.0.0 5 层 9 Crate 基线，Phase 0 → Phase 5）** 与 **Bot 2.1（双脑自主化 · 拟人全虚拟键鼠 · 轻量四层认知记忆 · 跨天不断链目标，Phase 6 → Phase 9）** 的可执行研发路线图。**每个 Phase 结束必须达成独立的编译全绿、测试全绿与防臃肿门禁通过，严禁半成品跨阶段堆积。**
 
 ---
 
@@ -8,19 +8,24 @@
 
 ```mermaid
 flowchart LR
-    P0["Phase 0: 蓝图定稿 + Workspace骨架 + check-arch门禁"]
-    P1["Phase 1: L0 bot-core + L1 store/policy/vault"]
-    P2["Phase 2: L2 bot-desktop(Win32 8模块) + bot-browser(CDP 5模块)"]
-    P3["Phase 3: L3 bot-baizhi + bot-runtime(ToolPipeline/编排)"]
-    P4["Phase 4: L4 bot-app(CLI/MCP/Web路由/模块化前端)"]
-    P5["Phase 5: 端到端验收 + Windows真机联调 + 文档收敛"]
+    P0["Phase 0: 骨架与门禁 (已完成)"]
+    P1["Phase 1: L0/L1 核心 (已完成)"]
+    P2["Phase 2: L2 桌面与CDP (已完成)"]
+    P3["Phase 3: L3 桥接与管线 (已完成)"]
+    P4["Phase 4: L4 CLI/MCP/Web (已完成)"]
+    P5["Phase 5: v2.0.0 Windows真机与CI验收"]
+    P6["Phase 6: 双脑解耦 + 自有VLM大脑 + TLS修复"]
+    P7["Phase 7: 拟人动力学 + 全虚拟化HID键鼠"]
+    P8["Phase 8: 四层轻量认知记忆 + 原生COM UIA + 磁盘GC"]
+    P9["Phase 9: GoalGraph不断链自治 + 微博运营真机验收"]
 
-    P0 --> P1
-    P1 --> P2
-    P1 --> P3
-    P2 --> P3
-    P3 --> P4
-    P4 --> P5
+    P0 --> P1 --> P2 --> P3 --> P4 --> P5
+    P5 --> P6
+    P5 --> P7
+    P6 --> P8
+    P6 --> P9
+    P7 --> P9
+    P8 --> P9
 ```
 
 ---
@@ -120,6 +125,54 @@ flowchart LR
 
 ---
 
+### Phase 6：双脑解耦与自有 LLM/VLM 多模态大脑（Bot 2.1 · 设计已定稿，见 [07](07-dual-brain-and-autonomy-design.md)）
+- **核心任务**：
+  1. 在 `bot-core` 定义 `BrainProvider`、`BrainMode`（`auto` / `native_llm` / `baizhi_fallback` / `hybrid`）、`BrainCapabilities` 与 `BrainCycleRequest` 契约；
+  2. 新增 L3 Crate `crates/bot-brain`（同步更新 `scripts/check-arch.py` 的 DAG 矩阵）：实现 `brain.toml` 加载、开启 `ureq` 的纯 Rust `rustls` TLS、OpenAI 兼容多模态 `/chat/completions` 客户端、视觉帧压缩与 dHash 去重管线（`vision_pipe.rs`）、自主 `agent_loop.rs`、滚动压缩 `compactor.rs` 与 `BrainRouter`；
+  3. 将 `bot-baizhi` 适配为 `BaizhiBrainAdapter`（无 LLM Key 时零配置自动回退），并在 `Hybrid` 模式下注册可选工具 `bzemp_baizhi_delegate`；未装百智办公时 `bz-emp doctor` 仅标 `optional` 不阻断启动；
+  4. 升级 `bot-app::mcp::stdio` 支持按配置内联返回 MCP `image` 内容块；顺带验证 `hitl_svc` 向真实 `https://` Webhook 发送通知成功；
+  5. 补齐 `max_wall_secs` 硬顶校验、60s 短周期心跳续租与后台调度 `is_background = true` 透传。
+- **Definition of Done**：
+  - 单元测试覆盖 4 种 `BrainMode` 路由、Mock 多模态 LLM 多步工具闭环、dHash 帧差跳过、无百智环境零报错启动与 HTTPS Webhook；
+  - `check-arch.py`、`cargo test --workspace` 与零警告 Clippy 全绿。
+
+---
+
+### Phase 7：真人生物力学动力学与全虚拟化 HID 键鼠跑通（Bot 2.1 · 设计已定稿，见 [08](08-virtual-hid-and-humanized-input.md)）
+- **核心任务**：
+  1. **纯 Rust 拟人动力学引擎（`bot-desktop::human`）**：实现 OU 会话节律漂移（`rhythm.rs`）、Fitts 定律 + 弯曲轨迹 + 非对称最小急动度 + 微震颤 + 过冲回拉鼠标模型（`mouse_kinematics.rs`）、Dwell/Flight 对数正态与上下文节奏键盘模型（`keyboard_dynamics.rs`）、支持 `AtomicBool` 毫秒级 Human-Lock 急停的可变节拍帧播放器（`player.rs`）；
+  2. **三级 `InputBackend` Trait 重构**：将现有 `win32/input.rs` 改造为逐帧 `Win32SendInputBackend`（Level 0 默认开箱即用，含硬件扫描码与真实光标起点）；Vault 盲填继续强制零剪贴板、零日志回显；
+  3. **纯软件全虚拟化 HID 驱动攻关与跑通（Level 1 · `drivers/bz-vhid/`）**：基于 Windows 官方 UMDF2 **Virtual HID Framework (VHF)** 实现虚拟复合 HID 鼠标/键盘驱动 + ACL 保护的 IOCTL 接口 + 500ms Dead-Man's Switch 防卡键看门狗；编写 `scripts/install-vhid-dev.ps1` 与卸载脚本，在 Windows 真机跑通 `VirtualHidVhfBackend` 并验证未安装时自动回退 Level 0；
+  4. 预留 `ExternalBleHidBackend`（Level 2）统一帧协议文档与接口占位。
+- **Definition of Done**：
+  - 统计学单测验证 100 条随机轨迹曲折度/钟形速度分布、1000 字符击键对数正态分布与 `CV > 0.15`、Human-Lock 15ms 内中断并触发 `release_all()`；
+  - Windows 真机实测 Level 0（零驱动）与 Level 1（UMDF2 VHF 虚拟 HID）均可平滑拖拽、点击、滚轮阅读与节拍打字，且拔掉/强杀 `bz-emp.exe` 后零卡键。
+
+---
+
+### Phase 8：轻量四层认知记忆、原生 COM UIA 与磁盘 GC（Bot 2.1 · 设计已定稿，见 [09](09-lightweight-cognitive-memory.md)）
+- **核心任务**：
+  1. 在 `bot-store` 新增 `episodes`（自动记录“看过什么、做过什么、结果如何”）与可选 `memory_vectors`（`int8` 量化 BLOB）；为 `memories` 补齐 `use_count` / `last_used_at` 访问强化与艾宾浩斯衰减排序；
+  2. 实现 RRF 混合召回（零配置纯 FTS5+实体图谱，配 Embedding Key 时自动开启 `int8` 余弦混合召回），每轮硬限 ≤ 1,200 Tokens；
+  3. 实现后台空闲“睡眠整理（Consolidation）”与全链路磁盘 GC（`screenshots/` 500MB/7d LRU、旧 `workspaces/` 清理、WAL checkpoint、Chromium Cache 瘦身）；
+  4. Windows 性能与安全硬化：将 `win32/uia.rs` 从每次冷启 PowerShell 升级为原生 Rust COM UIA（支持按 `HWND` 定向与过滤禁用节点）；补齐 `winget` 超时保护、`detect.rs` 注册表探测、窗口防遮挡截屏、`vault.key` Windows DPAPI 保护与桌面盲填真实前台进程校验。
+- **Definition of Done**：
+  - 记忆召回单测验证“看过什么/做过什么”跨天可检索、已发选题去重命中、5 万条 `int8` 检索 < 15ms 且进程 RSS 保持轻量化；
+  - 原生 COM UIA 延迟实测 < 100ms（较 PowerShell 冷启下降 > 10×）；磁盘配额 GC 单测全绿。
+
+---
+
+### Phase 9：Goal Graph 不断链自治与微博自有账号跨天真机验收（Bot 2.1）
+- **核心任务**：
+  1. 在 `bot-store` 与 `bot-runtime` 落地 `goal_nodes` / `goal_reflections` 与宏目标自动拆解/阶段唤醒器；
+  2. 落地 4 类故障自动分诊与指数退避重试，实现进程重启/休眠唤醒后分钟级断点自动续跑；
+  3. **微博本人授权账号连续运营端到端真机验收**：
+     - [ ] **双脑双路径验证**：分别在 `NativeLlm`（无百智，自有 VLM）与 `BaizhiFallback`（无自有 LLM，借脑百智）模式下跑通选题调研 → 图文草稿 → 预览截图；
+     - [ ] **跨天不断链验证**：中途人工强杀 `bz-emp.exe` 并重启，确认 60s 内自动恢复租约并从上一 `goal_node` 无缝续跑，不重复发帖；
+     - [ ] **拟人键鼠 + HITL 合规闭环**：浏览热搜与编辑草稿全程呈现自然鼠标曲线与波动打字节奏；遇登录扫码/滑块人机验证时立即冻结鼠标、推送 HTTPS Webhook 通知，真人完成后无缝续跑；发布走审批或白名单并完成 T+2h 互动复盘入库。
+
+---
+
 ## 3. 测试分层金字塔（替代 1.0 单体 781 行 `tests.rs`）
 
 | 测试层 | 位置 | 覆盖重点 | 运行方式 |
@@ -140,3 +193,6 @@ flowchart LR
 | 离线缓存缺少新增 Crate 依赖 | 离线构建失败 | Bot 2.0 **不新增任何外部 Crate**，100% 复用 1.0 已验证的 12 个离线缓存依赖 |
 | Windows `win32/` 子模块拆分引入 FFI 可见性或警告回归 | Windows 真机编译报错 | `ffi.rs` 统一内部 `pub(super)` 封装并加精确 `#[allow(dead_code)]`，跨平台纯逻辑留在 `driver.rs` 随 macOS CI 同步回归 |
 | 严苛的 300 行 / 60 行门禁导致过度碎片化 | 文件过多难导航 | 保持按业务领域高内聚切分（每目录 4~8 个文件），避免为拆而拆出 10 行无意义空壳文件 |
+| UMDF2 VHF 虚拟 HID 驱动正式分发需要 EV/WHQL 签名 | 普通用户双击安装门槛升高 | 默认 Level 0 `Win32SendInput + 拟人动力学` 零驱动开箱即用；Level 1 VHF 驱动作为可选增强模块独立安装（开发期支持测试签名立即跑通） |
+| 拟人轨迹播放期间突发需要人工接管鼠标 | AI 与真人抢夺光标 | `FramePlayer` 每帧检测原子 `human_lock_active` 并在 15ms 内停止 + 调用 `release_all()`；VHF 驱动侧叠加 500ms Dead-Man's Switch 防卡键 |
+| 多模态 VLM 高频看屏导致 Token 费用失控 | 长周期运营成本过高 | 坚持 Structured-First（优先 DOM/UIA）、dHash 帧差门控跳过静态帧、支持独立廉价 VLM + 每日 `max_cost_usd` 预算软休眠 |

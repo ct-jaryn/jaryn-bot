@@ -77,3 +77,20 @@ flowchart LR
    - 关闭显示器休眠与系统睡眠；
    - 控制台实时看屏接口 `/api/desktop/screenshot` 支持轻量轮询刷新与按需抓拍（SoM/原图），不引入重型 WebRTC 媒体栈；
    - 遇到远程桌面（RDP）断开场景，文档推荐采用不锁定交互会话的远程桌面工具（如 RustDesk/Parsec/Sunshine）或保持物理/云桌面常驻会话。
+
+---
+
+## 5. Bot 2.1 演进规划：拟人动力学、全虚拟化 HID 与真机硬化
+
+基于对 v2.0.0 代码的实证走读审计，L2 执行层在 Phase 7 / Phase 8 重点补齐以下 4 类能力（详细规格见 [08 · 全虚拟化键鼠模拟与真人生物力学动力学设计](08-virtual-hid-and-humanized-input.md)）：
+
+1. **真人生物力学动力学层（`bot-desktop::human`）**：彻底淘汰瞬移式点击与整串批量发键，所有键鼠动作统一经由 OU 会话节律漂移 + Fitts 定律弯曲轨迹/微震颤/过冲回拉 + 键盘 Dwell/Flight 节律调制器后逐帧播放，且每帧响应 `Human-Lock` 实时急停。
+2. **三级可插拔输入后端（`InputBackend` Trait）**：
+   - **Level 0（默认零驱动）**：改造后的逐帧 `Win32SendInputBackend`（读取真实光标起点 + 硬件扫描码）；
+   - **Level 1（纯软件全虚拟化 HID）**：基于 Windows 官方 UMDF2 **Virtual HID Framework (VHF)** 的独立虚拟复合键鼠驱动 `drivers/bz-vhid/`，免实体蓝牙硬件，内置 Dead-Man's Switch 防卡键看门狗；
+   - **Level 2（可选物理外设预留）**：统一帧协议兼容未来低成本 ESP32-S3 BLE HID / CH9329 串口桥接。
+3. **v2.0.0 审计发现的 Windows 实装落差修复**：
+   - **UIA 原生 COM 化与按句柄定向**：当前 `win32/uia.rs` 每次扫描与按 `element_id` 点击都会冷启动 `powershell.exe` 且仅扫焦点窗口；Phase 8 升级为原生 Rust COM UIA 并支持指定 `HWND`、过滤禁用/遮挡控件，将延迟从秒级降至十毫秒级；
+   - **单窗口防遮挡抓屏**：升级窗口截屏支持 `PrintWindow` / DXGI 捕获，避免窗口被挡时抓到前景像素；
+   - **`winget` 超时保护与浏览器注册表探测**：让 `win32/software.rs` 统一走 `proc_exec` 超时强杀防卡死；在 `bot-browser/src/detect.rs` 补齐 Windows 注册表 `App Paths` 探测回退。
+4. **视觉多模态与截图存储闭环**：支持按需向 VLM 传递缩放压缩后的 JPEG/WebP 画面与 dHash 帧差标记，并在 `screenshots/` 启用按容量（默认 500 MB）与 TTL 的自动清理 GC，防止 7×24 运行写满磁盘。
