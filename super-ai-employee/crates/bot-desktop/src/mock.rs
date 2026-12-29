@@ -234,8 +234,11 @@ impl DesktopDriver for MockDesktopDriver {
     fn shell_exec(&self, command: &str, cwd: Option<&Path>, timeout_secs: u64) -> Result<ShellOutput> {
         #[cfg(target_os = "windows")]
         let mut cmd = {
-            let mut c = Command::new("cmd");
-            c.args(["/C", command]);
+            let wrapped = format!(
+                "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; {command}"
+            );
+            let mut c = Command::new("powershell");
+            c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &wrapped]);
             c
         };
         #[cfg(not(target_os = "windows"))]

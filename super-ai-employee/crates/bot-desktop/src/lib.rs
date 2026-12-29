@@ -53,20 +53,10 @@ mod tests {
         // 验证大体积中文输出无管道死锁、无 UTF-8 截断 panic
         let drv = mock::MockDesktopDriver::new(&dir);
         #[cfg(target_os = "windows")]
-        let flood_cmd = {
-            fs::create_dir_all(&dir).unwrap();
-            let ps1 = dir.join("flood.ps1");
-            fs::write(
-                &ps1,
-                "\u{FEFF}[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)\r\n\
-                 [Console]::Out.Write(([string]::new([char]0x4E2D, 12000)))\r\n",
-            )
-            .unwrap();
-            format!("powershell -NoProfile -ExecutionPolicy Bypass -File \"{}\"", ps1.display())
-        };
+        let flood_cmd = "[Console]::Out.Write([string]::new([char]0x4E2D, 12000))";
         #[cfg(not(target_os = "windows"))]
-        let flood_cmd = "python3 -c \"print('中' * 12000)\"".to_string();
-        let out = drv.shell_exec(&flood_cmd, None, 10).unwrap();
+        let flood_cmd = "python3 -c \"print('中' * 12000)\"";
+        let out = drv.shell_exec(flood_cmd, None, 10).unwrap();
         assert_eq!(out.exit_code, 0);
         assert!(out.truncated);
         assert!(out.stdout.len() <= 24_000);
