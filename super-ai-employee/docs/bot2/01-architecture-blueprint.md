@@ -21,15 +21,15 @@ super-ai-employee/
 │   ├── build-windows.ps1          # Windows 原生构建、Clippy 与专家包打包
 │   └── start-windows.ps1          # Windows 正式桌面交互会话一键启动
 └── crates/
-    ├── bot-core/                  # [L0] 领域契约、强类型 ID、时间、风险枚举、ToolHandler Trait
-    ├── bot-store/                 # [L1] SQLite WAL 持久化与按域拆分的 9 个 Repository
+    ├── bot-core/                  # [L0] 强类型 ID、时间、UTF-8/路径安全工具、风险枚举、桌面类型、ToolSpec
+    ├── bot-store/                 # [L1] SQLite WAL 持久化与 9 个原子化 Repository
     ├── bot-policy/                # [L1] 无状态 Tier 0~3 确定性策略引擎与红线守卫
-    ├── bot-vault/                 # [L1] AES-256-GCM 盲填凭据保险箱与防钓鱼域名校验
-    ├── bot-desktop/               # [L2] Windows Win32 8子模块 + UIA + SoM + winget + Mock 驱动
+    ├── bot-vault/                 # [L1] AES-256-GCM 盲填保险箱（BCryptGenRandom + 严防钓鱼白名单）
+    ├── bot-desktop/               # [L2] Windows Win32 8子模块 + proc_exec 防死锁执行器 + UIA + SoM + Mock
     ├── bot-browser/               # [L2] 真实 Chrome/Edge CDP WebSocket 驱动与 DOM/AXTree 感知
     ├── bot-baizhi/                # [L3] 百智办公 monkeyai-mcp 双向连接器与容错轮询
-    ├── bot-runtime/               # [L3] ToolRegistry/Pipeline + 7域工具 + 7域长任务编排服务
-    └── bot-app/                   # [L4] 单二进制 bz-emp 装配壳（CLI / stdio MCP / Web / 前端资源）
+    ├── bot-runtime/               # [L3] ToolPipeline（17工具/7域）+ 9域长任务编排服务
+    └── bot-app/                   # [L4] 单二进制 bz-emp 装配壳（共享 Arc<Runtime> Web / 8文件前端 / CLI / MCP）
 ```
 
 ---
@@ -65,8 +65,9 @@ super-ai-employee/
 | `src/ids.rs` | 强类型 `TaskId`/`ApprovalId`/`TakeoverId`/`SessionId`、`gen_id`、`gen_uuid_v4` | ≤ 110 |
 | `src/time.rs` | 东八区整数日历算法、`format_local_datetime`、`parse_iso8601_utc_secs` | ≤ 120 |
 | `src/risk.rs` | `RiskTier`、`PolicyDecision`（含 `HumanLockBlocked`）、`wrap_untrusted` | ≤ 80 |
-| `src/desktop_types.rs` | `Rect`, `WindowInfo`, `UiElement`, `MouseAction`, `KeyboardAction`, `SoftwareAction`, `ShellOutput` | ≤ 120 |
-| `src/tool.rs` | `ToolSpec`、`ToolContext`、`ToolHandler` Trait | ≤ 90 |
+| `src/desktop_types.rs` | `Rect`, `WindowInfo`, `UiElement`, `MouseAction`, `KeyboardAction`（含 `no_clipboard`）, `SoftwareAction`, `ShellOutput` | ≤ 120 |
+| `src/text.rs` | UTF-8 字符边界安全截断、`sanitize_filename_token`、Windows `\\?\` 路径前缀剥离 | ≤ 60 |
+| `src/tool.rs` | `ToolSpec` MCP 工具契约定义 | ≤ 40 |
 
 ### 3.2 `crates/bot-store`（L1 SQLite WAL 仓储）
 | 文件 | 核心职责 | 行数预算 |
@@ -104,7 +105,8 @@ super-ai-employee/
 | :--- | :--- | ---: |
 | `src/driver.rs` | `DesktopDriver` Trait、`default_driver`、跨平台坐标归一化/键码映射/UIA 解析 | ≤ 190 |
 | `src/som.rs` | `RgbImage`、等比降采样、纯 Rust 位图字体 SoM 编号绘制与 PNG 编码 | ≤ 190 |
-| `src/mock.rs` | 跨平台仿真桌面驱动（支持离线单测与非 Windows 开发） | ≤ 260 |
+| `src/mock.rs` | 跨平台仿真桌面驱动（Windows `cmd /C` + Unix `/bin/sh -c`，复用于 `Runtime::open_mock`） | ≤ 250 |
+| `src/proc_exec.rs` | 跨平台双线程并发排空管道子进程执行器（防 Windows 管道死锁 + UTF-8 边界截断） | ≤ 100 |
 | `src/win32/mod.rs` | `Win32DesktopDriver` 入口、Per-Monitor DPI v2 探测与 trait 汇总转发 | ≤ 110 |
 | `src/win32/ffi.rs` | 纯 Win32 ABI 结构体与 `user32`/`gdi32` 外部函数声明 | ≤ 220 (豁免上限 350) |
 | `src/win32/capture.rs` | `BitBlt` + `GetDIBits` 高 DPI 虚拟桌面截屏 | ≤ 110 |
@@ -135,10 +137,10 @@ super-ai-employee/
 ### 3.8 `crates/bot-runtime`（L3 插件化工具管线与编排层）
 | 文件 | 核心职责 | 行数预算 |
 | :--- | :--- | ---: |
-| `src/context.rs` | `Runtime` 共享依赖容器（Store + Driver + Root） | ≤ 80 |
-| `src/pipeline.rs` | `ToolRegistry` 注册表 + `ToolPipeline` 统一门禁/锁/执行/审计管线 | ≤ 180 |
-| `src/tools/{desktop,browser,software,vault,task,memory,hitl}.rs` | 7 领域 16 工具的独立 `ToolHandler` 实现 | 每文件 ≤ 170 |
-| `src/orchestrator/{task_svc,checkpoint_svc,approval_svc,hitl_svc,prompt_builder,dispatch_svc,scheduler,recovery}.rs` | 8 个单职责编排服务（替代原 856 行巨石文件） | 每文件 ≤ 160 |
+| `src/context.rs` | `Runtime` 共享依赖容器（含 `Runtime::open_mock` 测试隔离构造）与 `StorePolicyAdapter` | ≤ 90 |
+| `src/pipeline.rs` | `ToolHandler` Trait、`ToolPipeline` 注册表与统一门禁/锁/执行/审计管线 | ≤ 200 |
+| `src/tools/{desktop,browser,software,vault,task,memory,hitl}.rs` | 7 领域 17 工具的独立 `ToolHandler` 实现 | 每文件 ≤ 290 |
+| `src/orchestrator/{task_svc,checkpoint_svc,approval_svc,hitl_svc,prompt_builder,dispatch_svc,scheduler,recovery,skill_svc}.rs` | 9 个单职责编排与技能/会话服务（替代原 856 行巨石文件） | 每文件 ≤ 220 |
 
 ### 3.9 `crates/bot-app`（L4 单二进制接入壳）
 | 文件 | 核心职责 | 行数预算 |

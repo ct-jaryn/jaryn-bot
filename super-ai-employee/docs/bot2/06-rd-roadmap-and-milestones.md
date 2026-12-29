@@ -25,9 +25,13 @@ flowchart LR
 
 ---
 
+> **当前落地状态（v2.0.0）**：Phase 0 ~ Phase 4 与全仓代码走读整改（20 项安全/并发/Windows 兼容性加固）已全部完成并全绿通过离线与本地实跑门禁；现进入 Phase 5 的 `windows-latest` CI 与 Windows 10/11 真机最终联调收口。
+
+---
+
 ## 2. 分阶段 WBS 任务清单与验收标准（DoD）
 
-### Phase 0：Workspace 骨架与防臃肿门禁先行
+### Phase 0：Workspace 骨架与防臃肿门禁先行（已完成 ✅）
 - **前置**：本套 `docs/bot2/` 文档经用户评审定稿（已完成）。
 - **核心任务**：
   1. 落盘根级 `[workspace]` `Cargo.toml`（统一 `[workspace.dependencies]`，锁定与离线缓存 100% 兼容的版本）；
@@ -40,7 +44,7 @@ flowchart LR
 
 ---
 
-### Phase 1：L0 契约内核与 L1 存储/策略/安全拆分
+### Phase 1：L0 契约内核与 L1 存储/策略/安全拆分（已完成 ✅）
 - **核心任务**：
   1. **`crates/bot-core`**：迁出强类型 ID（`TaskId`/`ApprovalId`/`TakeoverId`/`SessionId`）、东八区时间算法、`RiskTier`/`PolicyDecision`、`desktop_types` 及核心 `ToolHandler`/`ToolSpec` Trait；
   2. **`crates/bot-store`**：拆出 `conn.rs`、`migrations.rs`（10 表 + 3 预设技能）与 9 个独立 `repo/*.rs`（所有 SQL 收敛于此，零泄漏）；
@@ -53,7 +57,7 @@ flowchart LR
 
 ---
 
-### Phase 2：L2 正式 Windows 桌面与真实浏览器引擎升级
+### Phase 2：L2 正式 Windows 桌面与真实浏览器引擎升级（已完成 ✅）
 - **核心任务**：
   1. **`crates/bot-desktop`**：
      - 迁移 `driver.rs`、`som.rs`、`mock.rs`；
@@ -70,23 +74,23 @@ flowchart LR
 
 ---
 
-### Phase 3：L3 百智双向连接与插件化运行时重构
+### Phase 3：L3 百智双向连接与插件化运行时重构（已完成 ✅）
 - **核心任务**：
   1. **`crates/bot-baizhi`**：拆为 `locator.rs`、`transport.rs`、`codec.rs`、`watcher.rs`、`dispatcher.rs`，用 `DispatchRequest` 结构体取代多参数函数签名，零 `#[allow(clippy::too_many_arguments)]`；
   2. **`crates/bot-runtime`**：
-     - 实现 `ToolRegistry` + `ToolPipeline`（统一策略评估、Human-Lock 阻断、Tier 2 审批挂起、脱敏审计）；
-     - 按 7 大能力域拆分 16 个工具 Handler（`tools/{desktop,browser,software,vault,task,memory,hitl}.rs`）；
-     - 将原 856 行 `orchestrator.rs` 拆为 8 个小服务（`task_svc` / `checkpoint_svc` / `approval_svc` / `hitl_svc` / `prompt_builder` / `dispatch_svc` / `scheduler` / `recovery`）；
+     - 实现 `ToolHandler` + `ToolPipeline`（统一策略评估、Human-Lock 阻断、Tier 2 审批挂起、脱敏审计）；
+     - 按 7 大能力域拆分 17 个工具 Handler（`tools/{desktop,browser,software,vault,task,memory,hitl}.rs`）；
+     - 将原 856 行 `orchestrator.rs` 拆为 9 个小服务（`task_svc` / `checkpoint_svc` / `approval_svc` / `hitl_svc` / `prompt_builder` / `dispatch_svc` / `scheduler` / `recovery` / `skill_svc`）；
      - 在 `prompt_builder` 中自动按任务类别注入匹配技能 SOP；
-  3. 下沉并扩展单元测试（原 `t06`~`t09` 全部迁移并覆盖 `ToolRegistry` 重复注册保护、工具白名单隔离、Human-Lock 幂等不重复建单）。
+  3. 下沉并扩展单元测试（迁移并扩充至 14 项全工作区跨平台回归测试，覆盖 `Runtime::open_mock` 隔离、CDP 真实 URL 盲填防钓鱼、管道防死锁与僵死检测）。
 - **Definition of Done**：
   - `RUSTFLAGS="-D warnings" cargo test --offline -p bot-baizhi -p bot-runtime` 退出码 `0`；
-  - 16 个 `bzemp_*` 工具全部通过 `ToolHandler` 注册，代码库中零巨型 `match tool_name`；
+  - 17 个 `bzemp_*` 工具全部通过 `ToolHandler` 注册，代码库中零巨型 `match tool_name`；
   - `check-arch.py` 对 L3 全绿。
 
 ---
 
-### Phase 4：L4 薄接入层与模块化 Web 工作台
+### Phase 4：L4 薄接入层与模块化 Web 工作台（已完成 ✅）
 - **核心任务**：
   1. **`crates/bot-app`**：
      - 精简 `main.rs`（≤ 110 行），按子命令拆出 `cli/{doctor,task,governance,pack_expert}.rs`；
@@ -100,19 +104,19 @@ flowchart LR
 
 ---
 
-### Phase 5：全栈集成验收、Windows 真机联调与文档收敛
+### Phase 5：全栈集成验收、Windows 真机联调与文档收敛（进行中）
 - **核心任务**：
-  1. 在 `crates/bot-app/tests/` 编写跨 Crate 端到端集成测试（CLI 全命令、stdio MCP 完整对话、HTTP 鉴权与静态资源、百智 NDJSON 仿真联动、HITL 完整闭环）；
-  2. 运行全套离线自动化验收门禁与真实本机 `bz-emp doctor`（核验连通本机百智办公 `monkeyai-mcp`）；
-  3. 同步更新根级 [README.md](../../README.md) 与 [mcp-tools-and-api.md](../mcp-tools-and-api.md)，消除旧单文件结构描述；
-  4. **Windows 10/11 正式桌面真机验收清单**（在目标 Windows 宿主机执行）：
-     - [ ] `powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1`：MSVC Release 编译、`cargo clippy --workspace --all-targets -- -D warnings` 与 `baizhi-employee-expert.zip` 打包全绿；
+  1. 在 `crates/bot-app/tests/` 编写跨 Crate 端到端集成测试（CLI 全命令、stdio MCP 完整对话、HTTP 鉴权与静态资源、百智 NDJSON 仿真联动、HITL 完整闭环）——**已完成 ✅**；
+  2. 运行全套离线自动化验收门禁与真实本机 `bz-emp doctor`（核验连通本机百智办公 `monkeyai-mcp`）——**已完成 ✅**；
+  3. 同步更新根级 [README.md](../../README.md)、[mcp-tools-and-api.md](../mcp-tools-and-api.md) 与全套 `docs/` / `docs/bot2/` 文档，消除旧单文件结构与旧工具计数描述——**已完成 ✅**；
+  4. **Windows 10/11 正式桌面与 `windows-latest` CI 验收清单**：
+     - [ ] GitHub Actions `.github/workflows/super-ai-employee-windows.yml`（`windows-latest`）：`check-arch.py`、`cargo test --workspace --locked`、`cargo clippy --workspace --all-targets -- -D warnings` 与 `build-windows.ps1` 产出 `bz-emp.exe` + `baizhi-employee-expert.zip` 全绿；
      - [ ] `bz-emp doctor`：确认 `SessionId != 0`、`desktop_backend == "windows-win32-uia"`、`baizhi.connected == true`；
-     - [ ] 专家包导入百智办公：在百智办公对话中确认识别全部 16 个 `bzemp_*` 工具；
+     - [ ] 专家包导入百智办公：在百智办公对话中确认识别全部 17 个 `bzemp_*` 工具；
      - [ ] 场景 1（装软件）：触发 `winget` 安装 → Tier 2 审批挂起 → 控制台批准一次 → 静默安装并核验版本；
-     - [ ] 场景 2（看屏与中文输入）：SoM 抓屏编号 → 按 `element_id` 点击 → 长段中文剪贴板安全写入且原剪贴板无损；
-     - [ ] 场景 3（真实浏览器 CDP）：独立员工 Profile 启动 Edge/Chrome → 导航与 DOM 提取正常；
-     - [ ] 场景 4（人机验证 HITL 接管）：遇到验证页 → Human-Lock 冻结键鼠 → 真人桌面完成验证 → 一键解锁续接百智原会话跑完任务。
+     - [ ] 场景 2（看屏与中文输入）：SoM 抓屏编号 → 按 `element_id` 点击 → 长段中文剪贴板安全写入且原剪贴板无损（Vault 盲填强制 `no_clipboard=true` 不进剪贴板）；
+     - [ ] 场景 3（真实浏览器 CDP）：独立员工 Profile 启动 Edge/Chrome → 导航、React/Vue 表单输入与 DOM 提取正常；
+     - [ ] 场景 4（人机验证 HITL 接管）：遇到验证页 → Human-Lock 冻结键鼠与浏览器写操作 → 真人桌面完成验证 → 一键解锁续接百智原会话跑完任务。
 
 ---
 

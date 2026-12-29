@@ -14,6 +14,11 @@ import os
 import re
 import sys
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_RS_LINES = 300
 MAX_FFI_LINES = 350
@@ -257,7 +262,7 @@ def check_assets(errors):
     for path in sorted(glob.glob(os.path.join(assets_dir, "**", "*"), recursive=True)):
         if not os.path.isfile(path):
             continue
-        rel = os.path.relpath(path, ROOT)
+        rel = os.path.relpath(path, ROOT).replace("\\", "/")
         text = open(path, encoding="utf-8").read()
         line_cnt = len(text.splitlines())
         if line_cnt > MAX_ASSET_LINES:
@@ -303,6 +308,9 @@ def run_self_test():
     trunc_errs = []
     check_unsafe_string_truncate("demo.rs", ["    stdout.truncate(24_000);"], trunc_errs)
     assert len(trunc_errs) == 1, f"truncate self-test failed: {trunc_errs}"
+    win_sql_errs = []
+    check_sql_leak("crates/bot-store/src/repo/tasks.rs", ['    "SELECT id FROM tasks";'], win_sql_errs)
+    assert win_sql_errs == [], f"bot-store sql self-test failed: {win_sql_errs}"
     print("check-arch.py self-test OK")
 
 
@@ -316,7 +324,7 @@ def main():
 
     rs_files = sorted(glob.glob(os.path.join(ROOT, "crates", "*", "src", "**", "*.rs"), recursive=True))
     for path in rs_files:
-        rel = os.path.relpath(path, ROOT)
+        rel = os.path.relpath(path, ROOT).replace("\\", "/")
         raw_lines = open(path, encoding="utf-8").read().splitlines()
         prod_lines = strip_cfg_test_tail(raw_lines)
         limit = MAX_FFI_LINES if rel.endswith("win32/ffi.rs") else MAX_RS_LINES

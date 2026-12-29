@@ -122,13 +122,14 @@ pub trait PolicyStore {
 
 ## 3. 自动化架构门禁（`scripts/check-arch.py`）规格
 
-在 Phase 0 落地 `scripts/check-arch.py`，纳入 `build-unix.sh` 与 `build-windows.ps1` 的前置门禁，执行 5 项确定性静态检查：
+在 Phase 0 落地 `scripts/check-arch.py`，纳入 `build-unix.sh`、`build-windows.ps1` 与 GitHub Actions Windows CI 的前置门禁，执行 **6 项**确定性静态检查（脚本内置跨平台路径归一化 `/` 与 UTF-8 输出重配置，完整兼容 Windows）：
 
 1. **文件行数审计**：遍历 `crates/*/src/**/*.rs`（跳过测试模块）与 `crates/bot-app/assets/**/*`，超阈值打印精确文件路径与实际行数并报错。
 2. **函数粒度审计**：解析 Rust 顶层/impl 内 `fn` 块花括号深度，检出超过 60 行的生产函数与超过 6 个参数的函数。
 3. **Crate DAG 依赖审计**：读取 `crates/*/Cargo.toml`，对照第 1 篇的合法依赖矩阵检查，检出任意非法跨层或循环依赖。
 4. **SQL 泄漏审计**：扫描除 `crates/bot-store/` 之外的所有生产 `.rs` 文件，若出现 `SELECT ` / `INSERT INTO ` / `UPDATE ` / `DELETE FROM `（排除注释与文档测试）直接告警拦截。
-5. **工具与文档一致性审计**：从 `crates/bot-runtime/src/tools/` 提取所有注册的 `bzemp_*` 工具名，核对与 `docs/mcp-tools-and-api.md` 工具表 100% 一致。
+5. **UTF-8 字节截断隐患审计**：禁止对文本变量（`stdout`/`stderr`/`haystack`/`text`/`summary` 等）直接调用 `String::truncate(...)`，强制统一使用 `bot_core::truncate_utf8_bytes`，从门禁层根除中文多字节截断 panic。
+6. **工具与文档一致性审计**：从 `crates/bot-runtime/src/tools/` 提取所有注册的 `bzemp_*` 工具名（当前 17 个），核对与 `docs/mcp-tools-and-api.md` 工具表 100% 一致。
 
 ### 豁免治理规则
 - 禁止随意加白名单绕过门禁；

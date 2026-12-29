@@ -34,23 +34,23 @@ flowchart TD
     end
 
     subgraph L3["L3 底座连接与运行时编排层"]
-        RT["bot-runtime (ToolPipeline / 7域工具 / 7域编排服务)"]
+        RT["bot-runtime (ToolPipeline 17工具 / 7域插件 / 9域编排服务)"]
         BZ["bot-baizhi (monkeyai-mcp 双向传输 / 512KiB容错 / 会话复用)"]
     end
 
     subgraph L2["L2 正式 Windows 桌面与浏览器层"]
-        DT["bot-desktop (Win32 8子模块 / UIA / SoM / Mock)"]
+        DT["bot-desktop (Win32 8子模块 / proc_exec防死锁 / UIA / SoM / Mock)"]
         BR["bot-browser (Chrome/Edge CDP WebSocket / DOM / AXTree)"]
     end
 
     subgraph L1["L1 持久化、策略与凭据安全层"]
-        ST["bot-store (SQLite WAL 9仓储 / FTS5中文检索)"]
+        ST["bot-store (SQLite WAL 9原子仓储 / SAVEPOINT FTS5中文检索)"]
         PL["bot-policy (Tier 0~3策略 / 红线守卫 / 无状态核心)"]
-        VT["bot-vault (AES-256-GCM盲填 / 防钓鱼域名核验)"]
+        VT["bot-vault (AES-256-GCM盲填 / BCryptGenRandom / 严防钓鱼域名核验)"]
     end
 
     subgraph L0["L0 领域契约微内核（零I/O、零DB、零OS）"]
-        CORE["bot-core (强类型ID / ToolHandler Trait / 领域模型 / 时间)"]
+        CORE["bot-core (强类型ID / UTF-8与路径安全工具 / 领域模型 / 时间)"]
     end
 
     APP --> RT
@@ -105,4 +105,4 @@ flowchart TD
 
 - **演进路径**：在当前 `super-ai-employee/` 原地演进升级为 Bot 2.0 Cargo Workspace；
 - **防臃肿门禁标准**：生产 `.rs` ≤ 300 行（`win32/ffi.rs` ≤ 350 行）、生产函数 ≤ 60 行、前端单模块 ≤ 250 行；
-- **交付节奏**：先完成全套 `docs/bot2/` 研发与架构设计文档评审定稿，再严格按 [06-rd-roadmap-and-milestones.md](06-rd-roadmap-and-milestones.md) 的 Phase 0 → Phase 5 顺序逐阶段编码落地与门禁验收。
+- **落地进度（v2.0.0）**：Phase 0 ~ Phase 4 已全部编码落地并完成全仓深度走读与 20 项安全/并发/Windows 兼容性整改（当前 95 个生产 `.rs` 文件、均 89.5 行、最大 281 行 ≤ 300；8 个前端文件最大 169 行 ≤ 250；全工作区 14 项跨平台测试与零警告 Release 编译全绿），现由根级 GitHub Actions 工作流（`../../.github/workflows/super-ai-employee-windows.yml`）持续执行 `windows-latest` MSVC 编译与 Clippy 门禁。

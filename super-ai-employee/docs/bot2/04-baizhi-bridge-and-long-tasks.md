@@ -68,7 +68,7 @@ pub struct DispatchRequest<'a> {
 
 ---
 
-## 3. 长任务状态机与 8 个高内聚编排子服务
+## 3. 长任务状态机与 9 个高内聚编排子服务
 
 ### 3.1 严格强类型状态机（`bot_core::TaskStatus`）
 
@@ -88,19 +88,20 @@ stateDiagram-v2
     running --> failed: 连续失败达到 max_failures 熔断
 ```
 
-### 3.2 `bot-runtime::orchestrator` 8 子服务职责边界
-替代 1.0 中 856 行的巨石 `orchestrator.rs`，每个文件严格 ≤ 160 行：
+### 3.2 `bot-runtime::orchestrator` 9 子服务职责边界
+替代 1.0 中 856 行的巨石 `orchestrator.rs`，每个文件严格 ≤ 220 行：
 
 | 子模块 | 单一职责 | 核心规则 |
 | :--- | :--- | :--- |
-| `task_svc.rs` | 任务创建、查询、详情聚合、暂停/恢复 | 校验 `schedule` 与 `budget` 合法性；详情一次性组装最新 5 条检查点、待批单与开放接管单 |
+| `task_svc.rs` | 任务创建、预设导入、查询、详情聚合、暂停/恢复 | 校验 `schedule` 与 `budget` 合法性；支持 `create_task_from_preset` 一键沉淀 SOP；详情一次性组装最新 5 条检查点、待批单与开放接管单 |
 | `checkpoint_svc.rs` | 阶段检查点落盘、心跳续租与预算护栏 | 每次写入递增 `steps_used` 并刷新 `lease_expires`；当 `steps_used >= max_steps` 自动切为 `paused` 熔断防空烧 |
-| `approval_svc.rs` | Tier 2 审批单创建与人类决议 | 同任务同工具同目标 `pending` 单自动去重复用；`once` 批准消费后立即改写 `consumed` 防重放 |
-| `hitl_svc.rs` | HITL 人工接管发起与解除 | 同任务已有 `open` 接管单时幂等复用；发起时自动抓拍现场 PNG 并可选发 Webhook；解除后同步释放 Human-Lock 并恢复任务 `queued` |
-| `prompt_builder.rs` | 派单上下文装配 | 按固定模板拼接：任务目标 + 最新检查点断点 + 人类接管/审批备注 + FTS5 命中的 Top-5 历史记忆 + 宪法 4 条执行铁律 |
-| `dispatch_svc.rs` | 进程内去重派单与结果收口 | `ACTIVE_TASKS` RAII 守卫防并发重入；调用 `bot-baizhi`；处理 512 KiB 兜底轮询与失败计数熔断 |
+| `approval_svc.rs` | Tier 2 审批单创建与人类决议 | 同任务同工具同目标 `pending` 单自动去重复用；`once` 批准经 `WHERE status='approved'` 原子消费为 `consumed` 防并发重放 |
+| `hitl_svc.rs` | HITL 人工接管发起与解除 | 同任务已有 `open` 接管单时幂等复用；截图文件名经 `sanitize_filename_token` 清洗；异步发 Webhook 防阻塞；解除后按剩余工单实时计算 `human_lock_active` |
+| `prompt_builder.rs` | 派单上下文装配 | 按固定模板拼接：任务目标 + 最新检查点断点 + 匹配技能 SOP + FTS5 命中的 Top-5 历史记忆 + 宪法 4 条执行铁律 |
+| `dispatch_svc.rs` | 进程内去重派单与结果收口 | `ACTIVE_TASKS` RAII 守卫；并发守卫先于租约抢占执行防任务卡死；512 KiB 兜底轮询若僵死/超时自动安全暂停而非误标完成 |
 | `scheduler.rs` | 定时触发计算与后台调度循环 | 支持 `manual` / `daily`（东八区 HH:MM）/ `interval` / `continuous`；存在开放 Human-Lock 时自动让路不抢桌面 |
 | `recovery.rs` | 崩溃/断电启动自愈 | 启动扫描 `status='running'` 且租约过期任务，保留最后一条检查点安全回退为 `paused` 并写入 `task.boot_recovered` 审计事件 |
+| `skill_svc.rs` | 技能 SOP 与百智会话台账管理 | 提供技能增删查与百智桌面会话列表/归档管理 |
 
 ---
 

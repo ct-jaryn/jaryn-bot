@@ -8,18 +8,18 @@
                     人类操作者（本机浏览器 / 远程安全隧道）
                                     │ HTTP (127.0.0.1:17920)
                                     │ 看屏 · 派单 · 审批 · HITL 人机验证接管
-                        ┌───────────▼───────────┐
-                        │  bz-emp Rust 单二进制  │
-                        │  ├ Web 控制台 (web.rs) │
-                        │  ├ 编排状态机 (orch)   │◄── SQLite WAL (10 张核心表)
-                        │  ├ 策略引擎 (policy)   │    tasks / checkpoints / events /
-                        │  ├ 凭据盲填 (vault)    │    approvals / human_takeovers /
-                        │  └ 视觉 SoM (som.rs)   │    vault / memories(FTS5) / skills
-                        └─────┬───────────▲─────┘
-                              │           │
-       [通道 A: 主动驱动]      │           │      [通道 B: 能力赋能]
-       monkeyai.rs (NDJSON)   │           │      mcp_server.rs (`bz-emp mcp`)
-       run / continue / status│           │      17 个 bzemp_* 桌面/浏览器/技能工具
+                        ┌──────────────▼──────────────┐
+                        │   bz-emp Bot 2.0 单二进制    │
+                        │  ├ bot-app/web (共享Runtime) │
+                        │  ├ bot-runtime (9 编排服务)  │◄── bot-store (SQLite WAL 10 表)
+                        │  ├ bot-policy (Tier 0~3)     │    tasks / checkpoints / events /
+                        │  ├ bot-vault (AES-256-GCM)   │    approvals / human_takeovers /
+                        │  └ bot-desktop/som (SoM)     │    vault / memories(FTS5) / skills
+                        └─────┬─────────────────▲─────┘
+                              │                 │
+       [通道 A: 主动驱动]      │                 │      [通道 B: 能力赋能]
+       bot-baizhi (NDJSON)    │                 │      bot-app/mcp (`bz-emp mcp`)
+       run / continue / status│                 │      ToolPipeline 17 个 bzemp_* 工具
                               ▼           │
                     ┌─────────────────────┴─────┐
                     │   本地百智办公 (MonkeyAI)  │
@@ -55,7 +55,7 @@
 ### 2.2 通道 B：百智办公反向调用引擎桌面工具（`crates/bot-app/src/mcp/` + `crates/bot-runtime/src/tools/` + `expert/`）
 - 通过 `./bz-emp pack-expert` 生成标准百智办公专家包（`expert.json` + `mcp.json` + `agent/expert.md`）；
 - 安装进百智办公后，百智办公桌面端在执行任何任务时都会挂载 `bz-emp mcp` stdio 工具进程；
-- 所有外部动作（看屏、点击、输入、装软件、操控浏览器、盲填凭据、发起人机验证接管）都通过 `bzemp_*` 工具流经 `bz-emp` 的**策略引擎（`policy.rs`）**与**事件溯源日志（`events`）**，保证百智办公的大脑与底层操作系统之间有一道可审计、可暂停、可接管的强边界。
+- 所有外部动作（看屏、点击、输入、装软件、操控浏览器、盲填凭据、发起人机验证接管）都通过 `bzemp_*` 工具流经 `bot-runtime::ToolPipeline`、确定性策略引擎（`crates/bot-policy`）与事件溯源日志（`bot-store::repo::events`），保证百智办公的大脑与底层操作系统之间有一道可审计、可暂停、可接管的强边界。
 
 ---
 

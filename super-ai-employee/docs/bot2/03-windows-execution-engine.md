@@ -31,11 +31,11 @@ flowchart LR
 | `win32/mod.rs` | 装配 `Win32DesktopDriver` 并实现 `DesktopDriver` Trait | 增加 Session 0 交互桌面启动自检与 Per-Monitor DPI v2 感知探测 |
 | `win32/ffi.rs` | 纯 C ABI 结构体与 `user32.dll` / `gdi32.dll` / `kernel32.dll` 声明 | 增加剪贴板 API（`OpenClipboard`/`EmptyClipboard`/`SetClipboardData`/`GlobalAlloc`）与 `GetWindowThreadProcessId` |
 | `win32/capture.rs` | `BitBlt` + `GetDIBits` 捕获全虚拟桌面或指定窗口 | 支持按 `window_handle` 局部裁剪抓屏，减少多屏无关像素干扰 |
-| `win32/input.rs` | `SendInput` 键鼠与中文文本输入 | **双通道中文输入**：短文本（≤ 64 字符）走 `KEYEVENTF_UNICODE` 逐码元注入；长文本（> 64 字符或含多行）走**剪贴板原子写入 → `Ctrl+V` → 恢复原剪贴板**，耗时从数秒降至 30ms 且零输入法漂移 |
+| `win32/input.rs` | `SendInput` 键鼠与中文文本输入 | **双通道中文输入 + 密文直通**：普通短文本走 `KEYEVENTF_UNICODE`，长文本/多行走剪贴板原子粘贴并还原；Vault 盲填标记 `no_clipboard=true` 强制直走 Unicode 防 `Win+V` 留痕 |
 | `win32/window.rs` | 窗口枚举、激活前置、缩放、移动、关闭 | 解析真实进程名（`QueryFullProcessImageNameW` 替代 1.0 的硬编码 `"win32"`），解决同标题窗口误命中问题 |
 | `win32/uia.rs` | Windows UI Automation 控件树采集 | 增加窗口句柄定向遍历、过滤不可见/禁用遮挡节点、输出可交互角色优先级排序 |
 | `win32/software.rs` | `winget` 官方软件管理 | 保持无 Shell 直接 `Command::new("winget")` 传参 + `validate_winget_package_id`；解析结构化输出（名称/ID/已装版本/可升级版本） |
-| `win32/shell.rs` | 受控 PowerShell 执行 | 统一 UTF-8 输出编码（`[Console]::OutputEncoding = [Text.UTF8Encoding]::UTF8`），彻底解决 Windows 中文环境 GBK 乱码 |
+| `win32/shell.rs` + `proc_exec.rs` | 受控 PowerShell 与子进程执行 | 统一 UTF-8 输出编码 + 双线程并发排空管道防 Windows 匿名管道死锁 + `truncate_utf8_bytes` 字符边界截断防中文 panic |
 
 ### 2.2 多屏高 DPI 坐标归一化数学契约
 在 Windows 多显示器（例如左副屏 `x = -1920`、主屏 150% 缩放）环境下，`SendInput` 配合 `MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK` 要求将任意虚拟桌面物理像素 `(x, y)` 映射到 `[0, 65535]` 区间：
@@ -63,9 +63,9 @@ flowchart LR
 | 子模块 | 核心职责 | 2.0 升级项 |
 | :--- | :--- | :--- |
 | `detect.rs` | 跨平台探测 Edge / Chrome 正式路径 | 支持读取 Windows 注册表 App Paths 回退与 `BZ_EMP_BROWSER_BIN` 覆写 |
-| `session.rs` | 启动独立 Profile、健康探测、标签页列举与新建/关闭标签 | 新增 `new_tab(url)` 与 `close_tab(tab_id)`（走 CDP HTTP `/json/new`、`/json/close`） |
+| `session.rs` | 启动独立 Profile、健康探测、标签页列举与新建/关闭标签 | 新增 `new_tab(url)`（前置协议白名单校验 + URL 安全编码）与 `close_tab(tab_id)`；受 Human-Lock 保护 |
 | `cdp.rs` | WebSocket JSON-RPC 2.0 收发与连接超时保护 | 为 WebSocket 读写设置明确 TCP 超时（默认 15s），防止页面卡死拖垮整个线程 |
-| `dom_scripts.rs` | 结构化 JS 注入片段管理 | 抽出可单独审查的 JS 常量：精简 DOM 交互元素表、表单值安全填充、页面是否含登录/验证码/支付特征的**只读观测信号**（仅用于提示转 HITL，绝不自动交互验证） |
+| `dom_scripts.rs` | 结构化 JS 注入片段管理 | 抽出可单独审查的 JS 常量：精简 DOM 交互元素表、兼容 React/Vue 的原生原型 `value` setter 表单填充、只读 HITL 观测信号（绝不自动交互验证） |
 | `actions.rs` | `navigate`、`read_dom`、`ax_tree`、`click`、`type`、`screenshot`、`extract` | 所有读回页面文本与 AXTree 强制包裹 `<untrusted_screen_data>`；增加 URL 协议白名单（仅允许 `http://`、`https://`、`about:blank`，封禁 `file://` 与 `javascript:`） |
 
 ---

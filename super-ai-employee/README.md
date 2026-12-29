@@ -16,10 +16,10 @@
 | :--- | :--- |
 | **底座双向接入** | **引擎 → 百智办公**：内置 NDJSON MCP 客户端直连本机 `monkeyai-mcp`，自动发现正式项目与模型，派发/续接长任务，具备 512 KiB / HTTP 401 回执兜底轮询、并发防重派、活跃宽限与会话窗口复用。<br>**百智办公 → 引擎**：引擎作为标准 MCP Server（`bz-emp mcp`）并附带专家包（`expert/`），让百智办公的大脑直接调用 17 个桌面、浏览器、软件安装、记忆、技能、凭据与接管工具。 |
 | **多通道看画面** | 正式 Windows 桌面支持 **GDI/Win32 高 DPI 截屏 + Windows UI Automation (UIA) 控件树提取 + 纯 Rust Set-of-Mark (SoM) 视觉编号框叠加**；浏览器内优先走 **Chrome DevTools Protocol (CDP)** 获取 DOM 与无障碍树，兼顾精准度与低 token 消耗。 |
-| **真电脑动手能力** | 原生 Windows `SendInput` 键鼠驱动（支持多屏高 DPI 归一化、中文 Unicode 输入防输入法干扰）、窗口生命周期控制、`winget` 软件静默安装/升级/卸载、受控 PowerShell 执行、真实 Chrome/Edge Profile 操控。 |
-| **长任务不丢进度** | SQLite WAL 事件溯源（10 张高内聚核心表，零冗余空表）+ 阶段检查点（Checkpoints）+ 租约心跳 + 定时/持续循环调度 + 崩溃自愈恢复 + FTS5 中文 bigram 操作记忆沉淀。 |
-| **凭据盲填（Vault）** | AES-256-GCM 本地加密保险箱（主密钥 `0600` 权限分离保存）。**模型永远看不到明文密码**，只能引用凭据别名由 Rust 引擎向域名核验后的浏览器或窗口盲填。 |
-| **人机验证合规接管** | 遇到 CAPTCHA / 滑块 / Turnstile / 短信验证码 / 扫码登录 / 2FA / 支付确认时，**严禁自动破解或绕过**；引擎立刻将任务切换为 `waiting_human`，冻结键鼠输出、保留现场截图并推送提醒，由真人在正式 Windows 桌面上直接完成验证后一键恢复续跑。 |
+| **真电脑动手能力** | 原生 Windows `SendInput` 键鼠驱动（支持多屏高 DPI 归一化、双通道中文输入防输入法干扰）、窗口生命周期控制、`winget` 软件静默安装/升级/卸载、防管道死锁受控 PowerShell 执行（UTF-8 安全截断）、真实 Chrome/Edge Profile 操控（兼容 React/Vue 受控表单）。 |
+| **长任务不丢进度** | SQLite WAL 事件溯源（10 张高内聚核心表 + 事务化 FTS5 同步，零冗余空表）+ 阶段检查点（Checkpoints）+ 租约心跳 + 定时/持续循环调度 + 崩溃自愈恢复 + FTS5 中文 bigram 操作记忆沉淀。 |
+| **凭据盲填（Vault）** | AES-256-GCM 本地加密保险箱（Windows 原生 `BCryptGenRandom` CSPRNG / Unix `/dev/urandom` `0600` 分离保存）。**模型永远看不到明文密码**：浏览器盲填以 CDP 真实标签页 URL 核验反钓鱼白名单，桌面盲填禁用剪贴板直走 Unicode 注入防 `Win+V` 留痕。 |
+| **人机验证合规接管** | 遇到 CAPTCHA / 滑块 / Turnstile / 短信验证码 / 扫码登录 / 2FA / 支付确认时，**严禁自动破解或绕过**；引擎立刻将任务切换为 `waiting_human`，激活 Human-Lock 冻结键鼠与浏览器标签变更、保留现场截图并推送提醒（控制台每 8 秒自动轮询弹出），由真人在正式 Windows 桌面上直接完成验证后一键恢复续跑。 |
 
 ---
 
@@ -47,12 +47,17 @@ powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 # 2) 生成可导入百智办公的专家包（含 expert.json / mcp.json / agent/expert.md）
 ./bz-emp pack-expert
 
-# 3) 启动本地超级 AI 员工中枢与可视化工作台（默认 127.0.0.1:17920）
+# 3) 启动本地超级 AI 员工中枢与可视化工作台（默认 127.0.0.1:17920，兼容 localhost 访问）
 ./bz-emp serve
-# 浏览器打开 http://127.0.0.1:17920
+# 浏览器打开 http://127.0.0.1:17920（若配置 BZ_EMP_API_TOKEN，工作台会自动弹出令牌解锁条）
+
+# 4) 常用治理 CLI（--help/--version 零目录污染）
+./bz-emp policy list
+./bz-emp policy add --effect allow --tool "bzemp_software_*" --prefix "Microsoft." --note "预批微软包"
+./bz-emp policy remove 1
 ```
 
-在 Windows 正式桌面上可直接运行一键启动脚本：
+在 Windows 正式桌面上可直接运行一键启动脚本，或通过仓库根级 GitHub Actions 工作流（`../.github/workflows/super-ai-employee-windows.yml`）在 `windows-latest` 自动完成 MSVC 编译、Clippy 零警告门禁、全量测试与 `bz-emp.exe` + 专家包 ZIP 产物构建：
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/start-windows.ps1
 ```
@@ -70,7 +75,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start-windows.ps1
 
 ## 工程结构（Bot 2.0 · 5 层 9 Crate Cargo Workspace）
 
-> 严格受自动化防臃肿门禁 [scripts/check-arch.py](scripts/check-arch.py) 保护：生产 `.rs` 文件 ≤ **300 行**（`win32/ffi.rs` ≤ 350 行）、生产函数 ≤ **60 行**、参数 ≤ **6 个**、前端单模块 ≤ **250 行**、除 `bot-store` 外零原始 SQL 泄漏、单向 DAG 零循环依赖，编译产物仍为单个零外部依赖二进制 `bz-emp` / `bz-emp.exe`。
+> 严格受自动化防臃肿门禁 [scripts/check-arch.py](scripts/check-arch.py) 保护：生产 `.rs` 文件 ≤ **300 行**（`win32/ffi.rs` ≤ 350 行）、生产函数 ≤ **60 行**、参数 ≤ **6 个**、前端单模块 ≤ **250 行**、除 `bot-store` 外零原始 SQL 泄漏、禁止文本变量直接 `.truncate()` 防中文 UTF-8 panic、单向 DAG 零循环依赖，编译产物仍为单个零外部依赖二进制 `bz-emp` / `bz-emp.exe`。
 
 ```text
 super-ai-employee/
@@ -78,24 +83,24 @@ super-ai-employee/
 ├── CONSTITUTION.md                # 超级 AI 员工执行宪法与合规红线（含 HITL 人机验证协议）
 ├── docs/
 │   ├── bot2/                      # Bot 2.0 专门架构蓝图、防臃肿规范与 Phase 0~5 研发计划
-│   └── *.md                       # 运行手册、百智双向接入、16 工具契约与安全规范
+│   └── *.md                       # 运行手册、百智双向接入、17 工具契约与安全规范
 ├── expert/                        # 百智办公专家包源码（expert.json / mcp.json / agent/expert.md）
 ├── presets/                       # 长任务预设与 SOP 模板
 ├── scripts/
-│   ├── check-arch.py              # Bot 2.0 自动化防臃肿与架构 DAG 门禁
+│   ├── check-arch.py              # Bot 2.0 自动化防臃肿、UTF-8 截断与架构 DAG 门禁
 │   ├── build-unix.sh              # macOS/Linux 离线构建与测试
-│   ├── build-windows.ps1          # Windows 原生构建、Clippy 与专家包 ZIP 打包
+│   ├── build-windows.ps1          # Windows 原生构建、隔离仿真单测、Clippy 与专家包 ZIP 打包
 │   └── start-windows.ps1          # Windows 正式桌面交互会话一键启动
 └── crates/
-    ├── bot-core/                  # [L0] 强类型 ID、时间、TaskStatus、RiskTier、桌面类型、ToolSpec
-    ├── bot-store/                 # [L1] SQLite WAL 10 表迁移与按域拆分的 9 个 Repository
-    ├── bot-policy/                # [L1] 无状态 Tier 0~3 确定性策略引擎与合规红线守卫
-    ├── bot-vault/                 # [L1] AES-256-GCM 本地盲填保险箱与防钓鱼域名隔离
-    ├── bot-desktop/               # [L2] Windows Win32 8 子模块（含剪贴板中文/真实进程名）+ UIA + SoM + Mock
-    ├── bot-browser/               # [L2] 真实 Chrome/Edge CDP WebSocket 5 子模块与协议白名单
-    ├── bot-baizhi/                # [L3] 百智办公 monkeyai-mcp 5 子模块连接器与 512KiB/401 兜底
-    ├── bot-runtime/               # [L3] ToolPipeline（16 工具 7 域插件）+ 8 域长任务编排服务
-    └── bot-app/                   # [L4] 单二进制 bz-emp（CLI / stdio MCP / 分域 Web / 8 文件嵌入式前端）
+    ├── bot-core/                  # [L0] 强类型 ID、时间、UTF-8/路径安全工具、TaskStatus、RiskTier、ToolSpec
+    ├── bot-store/                 # [L1] SQLite WAL 10 表迁移与 9 个原子化 Repository（含 SAVEPOINT FTS5 同步）
+    ├── bot-policy/                # [L1] 无状态 Tier 0~3 确定性策略引擎、防绕过 Shell 分类与合规红线守卫
+    ├── bot-vault/                 # [L1] AES-256-GCM 盲填保险箱（Windows BCryptGenRandom + 严格防钓鱼白名单）
+    ├── bot-desktop/               # [L2] Win32 8 子模块 + proc_exec 防管道死锁执行器 + UIA + SoM + Mock
+    ├── bot-browser/               # [L2] 真实 Chrome/Edge CDP 5 子模块（协议白名单 + React/Vue 表单输入）
+    ├── bot-baizhi/                # [L3] 百智办公 monkeyai-mcp 5 子模块连接器与 512KiB/401 兜底轮询
+    ├── bot-runtime/               # [L3] ToolPipeline（17 工具 7 域插件）+ 9 域长任务编排服务
+    └── bot-app/                   # [L4] 单二进制 bz-emp（共享 Arc<Runtime> Web 网关 / 非阻塞派单 / 8 文件前端 / CLI / MCP）
 ```
 
 ---
