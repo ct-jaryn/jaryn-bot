@@ -38,7 +38,7 @@ fn enable_best_dpi_awareness() -> &'static str {
         let mod_name: Vec<u16> = "user32.dll\0".encode_utf16().collect();
         let hmod = ffi::GetModuleHandleW(mod_name.as_ptr());
         if !hmod.is_null() {
-            let proc = ffi::GetProcAddress(hmod, b"SetProcessDpiAwarenessContext\0".as_ptr());
+            let proc = ffi::GetProcAddress(hmod, c"SetProcessDpiAwarenessContext".as_ptr().cast::<u8>());
             if !proc.is_null() {
                 let func = transmute::<*const std::ffi::c_void, unsafe extern "system" fn(isize) -> i32>(proc);
                 if func(-4isize) != 0 {

@@ -106,11 +106,13 @@ pub fn new_tab(port: u16, url: Option<&str>) -> Result<Value> {
         }
         None => format!("http://127.0.0.1:{port}/json/new"),
     };
-    let resp = ureq::put(&target)
-        .timeout(Duration::from_secs(5))
-        .call()
-        .or_else(|_| ureq::get(&target).timeout(Duration::from_secs(5)).call())
-        .with_context(|| format!("新建浏览器标签页失败：{target}"))?;
+    let resp = match ureq::put(&target).timeout(Duration::from_secs(5)).call() {
+        Ok(r) => r,
+        Err(_) => ureq::get(&target)
+            .timeout(Duration::from_secs(5))
+            .call()
+            .with_context(|| format!("新建浏览器标签页失败：{target}"))?,
+    };
     resp.into_json().context("解析新建标签响应失败")
 }
 

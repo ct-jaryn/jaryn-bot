@@ -31,7 +31,7 @@ impl RgbImage {
     pub fn from_bgra(width: u32, height: u32, bgra: &[u8]) -> Self {
         let count = (width as usize).saturating_mul(height as usize);
         let mut pixels = Vec::with_capacity(count * 3);
-        for chunk in bgra.chunks_exact(4).take(count) {
+        for chunk in bgra.as_chunks::<4>().0.iter().take(count) {
             pixels.push(chunk[2]);
             pixels.push(chunk[1]);
             pixels.push(chunk[0]);
