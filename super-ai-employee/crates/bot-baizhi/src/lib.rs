@@ -54,23 +54,21 @@ done
     #[cfg(target_os = "windows")]
     fn write_fake_mcp_bin(dir: &Path) -> String {
         let ps1 = dir.join("fake-monkeyai-mcp.ps1");
-        let ps_code = r#"
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-while ($null -ne ($line = [Console]::In.ReadLine())) {
-  if ($line -like '*initialize*protocolVersion*') {
-    [Console]::Out.WriteLine('{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}}}}')
-  } elseif ($line -like '*monkeyai_list_projects*') {
-    [Console]::Out.WriteLine('{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"projects\":[{\"id\":\"p1\",\"name\":\"桌面员工\"}]}"}]}}')
-  } elseif ($line -like '*monkeyai_list_models*') {
-    [Console]::Out.WriteLine('{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"models\":[{\"id\":\"m1\",\"name\":\"deepseek\"}]}"}]}}')
-  } elseif ($line -like '*monkeyai_run_task*') {
-    [Console]::Out.WriteLine('{"jsonrpc":"2.0","id":2,"result":{"isError":true,"content":[{"type":"text","text":"delivered: true\nsession_id: sess-512k\n\n--- output ---\nNative instruction delivered but history exceeded 512 KiB"}]}}')
-  } elseif ($line -like '*monkeyai_status*') {
-    [Console]::Out.WriteLine('{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"desktop_sessions\":[{\"session_id\":\"sess-512k\",\"status\":\"idle\",\"updated_at\":\"2026-12-29T08:00:00Z\"}]}"}]}}')
-  }
-  [Console]::Out.Flush()
-}
-"#;
+        let ps_code = "\u{FEFF}[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)\r\n\
+while ($null -ne ($line = [Console]::In.ReadLine())) {\r\n\
+  if ($line -like '*initialize*protocolVersion*') {\r\n\
+    [Console]::Out.WriteLine('{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{\"tools\":{}}}}')\r\n\
+  } elseif ($line -like '*monkeyai_list_projects*') {\r\n\
+    [Console]::Out.WriteLine('{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"id\\\":\\\"p1\\\",\\\"name\\\":\\\"\\u684c\\u9762\\u5458\\u5de5\\\"}]}\"}]}}')\r\n\
+  } elseif ($line -like '*monkeyai_list_models*') {\r\n\
+    [Console]::Out.WriteLine('{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"models\\\":[{\\\"id\\\":\\\"m1\\\",\\\"name\\\":\\\"deepseek\\\"}]}\"}]}}')\r\n\
+  } elseif ($line -like '*monkeyai_run_task*') {\r\n\
+    [Console]::Out.WriteLine('{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":\"delivered: true\\nsession_id: sess-512k\\n\\n--- output ---\\nNative instruction delivered but history exceeded 512 KiB\"}]}}')\r\n\
+  } elseif ($line -like '*monkeyai_status*') {\r\n\
+    [Console]::Out.WriteLine('{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"desktop_sessions\\\":[{\\\"session_id\\\":\\\"sess-512k\\\",\\\"status\\\":\\\"idle\\\",\\\"updated_at\\\":\\\"2026-12-29T08:00:00Z\\\"}]}\"}]}}')\r\n\
+  }\r\n\
+  [Console]::Out.Flush()\r\n\
+}\r\n";
         fs::write(&ps1, ps_code).unwrap();
         let cmd = dir.join("fake-monkeyai-mcp.cmd");
         let bat = "@echo off\r\npowershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"%~dp0fake-monkeyai-mcp.ps1\"\r\n";
