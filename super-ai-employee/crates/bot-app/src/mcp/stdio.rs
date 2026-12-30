@@ -1,7 +1,11 @@
 use anyhow::Result;
+use bot_brain::{encode_screenshot_base64, load_brain_config};
 use bot_runtime::{build_default_pipeline, Runtime, ToolPipeline};
 use serde_json::{json, Value};
-use std::io::{self, BufRead, Write};
+use std::{
+    io::{self, BufRead, Write},
+    path::Path,
+};
 
 /// 薄 JSON-RPC 2.0 stdio 协议壳：所有工具定义、门禁与执行均委托 `bot_runtime::ToolPipeline`。
 pub fn serve_stdio(rt: &Runtime) -> Result<()> {
@@ -46,11 +50,30 @@ pub fn handle_rpc_request(rt: &Runtime, pipe: &ToolPipeline, req: &Value) -> Val
             let name = req["params"]["name"].as_str().unwrap_or("");
             let args = req["params"].get("arguments").cloned().unwrap_or_else(|| json!({}));
             resp["result"] = match pipe.invoke(rt, name, &args, false) {
-                Ok(val) => json!({"content": [{"type": "text", "text": val.to_string()}], "isError": false}),
+                Ok(val) => build_tool_success_result(rt.store.root(), &val),
                 Err(e) => json!({"content": [{"type": "text", "text": e.to_string()}], "isError": true}),
             };
         }
         _ => resp["error"] = json!({"code": -32601, "message": "不支持的 MCP 方法"}),
     }
     resp
+}
+
+fn build_tool_success_result(root: &Path, val: &Value) -> Value {
+    let mut content = vec![json!({"type": "text", "text": val.to_string()})];
+    let cfg = load_brain_config(root);
+    if cfg.brain.vision.mcp_inline_image {
+        if let Some(shot) = val["screenshot_path"].as_str().filter(|s| !s.trim().is_empty()) {
+            if let Ok((b64, mime, _)) =
+                encode_screenshot_base64(Path::new(shot), cfg.brain.vision.max_image_width)
+            {
+                content.push(json!({
+                    "type": "image",
+                    "data": b64,
+                    "mimeType": mime
+                }));
+            }
+        }
+    }
+    json!({"content": content, "isError": false})
 }

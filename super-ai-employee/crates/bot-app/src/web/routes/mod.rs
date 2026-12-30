@@ -1,5 +1,7 @@
+pub mod brain;
 pub mod desktop;
 pub mod governance;
+pub mod input;
 pub mod system;
 pub mod tasks;
 
@@ -16,6 +18,12 @@ pub fn dispatch_api_with(
     route: &str,
     body: &Value,
 ) -> Result<Value> {
+    if route.starts_with("/api/brain") {
+        return brain::handle(rt, method, route, body);
+    }
+    if route.starts_with("/api/input") {
+        return input::handle(rt, method, route, body);
+    }
     if route.starts_with("/api/tasks") {
         return tasks::handle(rt, method, route, body);
     }

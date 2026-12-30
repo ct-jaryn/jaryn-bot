@@ -35,4 +35,11 @@ impl Store {
         conn.execute_batch("PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;")?;
         Ok(conn)
     }
+
+    /// 执行 SQLite WAL 截断检查点，回收长运行后的 WAL 文件磁盘空间。
+    pub fn wal_checkpoint_truncate(&self) -> Result<()> {
+        let conn = self.open()?;
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        Ok(())
+    }
 }

@@ -1,9 +1,14 @@
 pub mod approval_svc;
 pub mod checkpoint_svc;
 pub mod dispatch_svc;
+pub mod gc_svc;
+pub mod goal_svc;
 pub mod hitl_svc;
+pub mod memory_svc;
+pub mod native_runner;
 pub mod prompt_builder;
 pub mod recovery;
 pub mod scheduler;
 pub mod skill_svc;
 pub mod task_svc;
+pub mod triage;

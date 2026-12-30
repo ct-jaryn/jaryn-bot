@@ -79,6 +79,24 @@ pub fn list(conn: &Connection) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
+pub fn list_stale_finished_ids(conn: &Connection, older_than_ts: i64) -> Vec<String> {
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT id FROM tasks WHERE status IN ('completed','cancelled','failed') AND updated_at < ?",
+    ) else {
+        return vec![];
+    };
+    let res = match stmt.query_map(params![older_than_ts], |r| r.get::<_, String>(0)) {
+        Ok(it) => it.flatten().collect(),
+        Err(_) => vec![],
+    };
+    res
+}
+
+pub fn count_running(conn: &Connection) -> i64 {
+    conn.query_row("SELECT COUNT(*) FROM tasks WHERE status = 'running'", [], |r| r.get(0))
+        .unwrap_or(0)
+}
+
 pub fn get(conn: &Connection, task_id: &str) -> Result<Value> {
     let sql = format!("SELECT {SELECT_COLS} FROM tasks WHERE id = ?");
     conn.query_row(&sql, params![task_id], map_task_row)
@@ -131,6 +149,15 @@ pub fn claim_lease(conn: &Connection, task_id: &str, lease_id: &str, ttl_secs: i
         params![lease_id, ts + ttl_secs, ts, task_id],
     )?;
     anyhow::ensure!(changed == 1, "无法为任务 {task_id} 申领执行租约（不存在或正等待人工处理）");
+    Ok(())
+}
+
+pub fn renew_lease(conn: &Connection, task_id: &str, ttl_secs: i64) -> Result<()> {
+    let ts = now();
+    conn.execute(
+        "UPDATE tasks SET lease_expires = ?1, updated_at = ?2 WHERE id = ?3 AND status = 'running'",
+        params![ts + ttl_secs, ts, task_id],
+    )?;
     Ok(())
 }
 

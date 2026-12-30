@@ -2,6 +2,8 @@ pub mod cipher;
 pub mod domain_guard;
 pub mod keystore;
 pub mod service;
+#[cfg(target_os = "windows")]
+mod win32_ffi;
 
 pub use cipher::EphemeralSecret;
 pub use domain_guard::{domain_allowed, extract_host, scope_authorized};

@@ -3,10 +3,35 @@ use bot_core::now;
 use rusqlite::{params, Connection};
 use serde_json::json;
 
-/// 幂等初始化 10 张高内聚核心表（零幽灵空表）并预置 3 套标准 SOP 技能。
+/// 幂等初始化 14 张高内聚核心表（零幽灵空表；含 Bot 2.1 情景/向量/目标树/反思表）并预置 3 套标准 SOP 技能。
 pub fn apply(conn: &Connection) -> Result<()> {
     conn.execute_batch(SCHEMA_SQL)?;
+    apply_v2_column_migrations(conn)?;
     seed_default_skills(conn)?;
+    Ok(())
+}
+
+fn ensure_column(conn: &Connection, table: &str, col: &str, ddl: &str) -> Result<()> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let exists = stmt
+        .query_map([], |r| r.get::<_, String>(1))?
+        .flatten()
+        .any(|name| name == col);
+    if !exists {
+        conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {col} {ddl}"), [])?;
+    }
+    Ok(())
+}
+
+fn apply_v2_column_migrations(conn: &Connection) -> Result<()> {
+    ensure_column(conn, "memories", "use_count", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(conn, "memories", "last_used_at", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(conn, "memories", "pinned", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(conn, "memories", "entity_key", "TEXT NOT NULL DEFAULT ''")?;
+    ensure_column(conn, "memories", "superseded_by", "TEXT NOT NULL DEFAULT ''")?;
+    ensure_column(conn, "skills", "success_count", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(conn, "skills", "failure_count", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(conn, "skills", "last_verified_at", "INTEGER NOT NULL DEFAULT 0")?;
     Ok(())
 }
 
@@ -120,10 +145,42 @@ CREATE TABLE IF NOT EXISTS memories (
     tags TEXT NOT NULL DEFAULT '',
     bigrams TEXT NOT NULL DEFAULT '',
     updated_at INTEGER NOT NULL,
+    use_count INTEGER NOT NULL DEFAULT 0,
+    last_used_at INTEGER NOT NULL DEFAULT 0,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    entity_key TEXT NOT NULL DEFAULT '',
+    superseded_by TEXT NOT NULL DEFAULT '',
     UNIQUE(scope, mkey)
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
     mkey, content, tags, bigrams, tokenize='unicode61'
+);
+
+CREATE TABLE IF NOT EXISTS episodes (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL DEFAULT '',
+    occurred_at INTEGER NOT NULL,
+    app_or_domain TEXT NOT NULL DEFAULT '',
+    what_seen TEXT NOT NULL,
+    what_done TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    entities_json TEXT NOT NULL DEFAULT '[]',
+    screen_dhash TEXT NOT NULL DEFAULT '',
+    thumb_path TEXT NOT NULL DEFAULT '',
+    consolidated INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_episodes_time ON episodes(occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_episodes_domain ON episodes(app_or_domain, occurred_at DESC);
+
+CREATE TABLE IF NOT EXISTS memory_vectors (
+    source_kind TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    model TEXT NOT NULL,
+    dims INTEGER NOT NULL,
+    scale REAL NOT NULL,
+    vec_i8 BLOB NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (source_kind, source_id)
 );
 
 CREATE TABLE IF NOT EXISTS skills (
@@ -131,7 +188,10 @@ CREATE TABLE IF NOT EXISTS skills (
     name TEXT NOT NULL,
     category TEXT NOT NULL,
     steps_json TEXT NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    success_count INTEGER NOT NULL DEFAULT 0,
+    failure_count INTEGER NOT NULL DEFAULT 0,
+    last_verified_at INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS baizhi_sessions (
@@ -142,6 +202,33 @@ CREATE TABLE IF NOT EXISTS baizhi_sessions (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     archived INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS goal_nodes (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    parent_id TEXT NOT NULL DEFAULT '',
+    phase_kind TEXT NOT NULL,
+    objective TEXT NOT NULL,
+    acceptance TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    cadence_json TEXT NOT NULL DEFAULT '{}',
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    next_wake_at INTEGER NOT NULL DEFAULT 0,
+    summary_json TEXT NOT NULL DEFAULT '{}',
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_goal_nodes_wake ON goal_nodes(task_id, status, next_wake_at);
+
+CREATE TABLE IF NOT EXISTS goal_reflections (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    node_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    observed_outcome TEXT NOT NULL,
+    gap_analysis TEXT NOT NULL,
+    next_adjustment TEXT NOT NULL,
+    metrics_json TEXT NOT NULL DEFAULT '{}'
 );
 "#;
 

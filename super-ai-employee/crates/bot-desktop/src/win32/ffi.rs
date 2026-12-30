@@ -22,12 +22,23 @@ pub(super) const MOUSEEVENTF_LEFTDOWN: u32 = 0x0002;
 pub(super) const MOUSEEVENTF_LEFTUP: u32 = 0x0004;
 pub(super) const MOUSEEVENTF_RIGHTDOWN: u32 = 0x0008;
 pub(super) const MOUSEEVENTF_RIGHTUP: u32 = 0x0010;
+pub(super) const MOUSEEVENTF_MIDDLEDOWN: u32 = 0x0020;
+pub(super) const MOUSEEVENTF_MIDDLEUP: u32 = 0x0040;
 pub(super) const MOUSEEVENTF_WHEEL: u32 = 0x0800;
 pub(super) const MOUSEEVENTF_VIRTUALDESK: u32 = 0x4000;
 pub(super) const MOUSEEVENTF_ABSOLUTE: u32 = 0x8000;
 
 pub(super) const KEYEVENTF_KEYUP: u32 = 0x0002;
 pub(super) const KEYEVENTF_UNICODE: u32 = 0x0004;
+pub(super) const KEYEVENTF_SCANCODE: u32 = 0x0008;
+pub(super) const MAPVK_VK_TO_VSC: u32 = 0;
+
+pub(super) const GENERIC_READ: u32 = 0x8000_0000;
+pub(super) const GENERIC_WRITE: u32 = 0x4000_0000;
+pub(super) const FILE_SHARE_READ: u32 = 0x0000_0001;
+pub(super) const FILE_SHARE_WRITE: u32 = 0x0000_0002;
+pub(super) const OPEN_EXISTING: u32 = 3;
+pub(super) const INVALID_HANDLE_VALUE: Handle = -1isize as Handle;
 
 pub(super) const SW_MAXIMIZE: i32 = 3;
 pub(super) const SW_MINIMIZE: i32 = 6;
@@ -37,6 +48,13 @@ pub(super) const WM_CLOSE: u32 = 0x0010;
 pub(super) const CF_UNICODETEXT: u32 = 13;
 pub(super) const GMEM_MOVEABLE: u32 = 0x0002;
 pub(super) const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+
+#[repr(C)]
+#[derive(Default, Copy, Clone)]
+pub(super) struct Point {
+    pub x: i32,
+    pub y: i32,
+}
 
 #[repr(C)]
 #[derive(Default, Copy, Clone)]
@@ -142,6 +160,8 @@ extern "system" {
     pub(super) fn EmptyClipboard() -> i32;
     pub(super) fn GetClipboardData(u_format: u32) -> Handle;
     pub(super) fn SetClipboardData(u_format: u32, h_mem: Handle) -> Handle;
+    pub(super) fn GetCursorPos(lp_point: *mut Point) -> i32;
+    pub(super) fn MapVirtualKeyW(u_code: u32, u_map_type: u32) -> u32;
 }
 
 #[link(name = "gdi32")]
@@ -191,4 +211,23 @@ extern "system" {
     pub(super) fn ProcessIdToSessionId(dw_process_id: u32, p_session_id: *mut u32) -> i32;
     pub(super) fn GetModuleHandleW(lp_module_name: *const u16) -> Handle;
     pub(super) fn GetProcAddress(h_module: Handle, lp_proc_name: *const u8) -> *const c_void;
+    pub(super) fn CreateFileW(
+        lp_file_name: *const u16,
+        dw_desired_access: u32,
+        dw_share_mode: u32,
+        lp_security_attributes: *mut c_void,
+        dw_creation_disposition: u32,
+        dw_flags_and_attributes: u32,
+        h_template_file: Handle,
+    ) -> Handle;
+    pub(super) fn DeviceIoControl(
+        h_device: Handle,
+        dw_io_control_code: u32,
+        lp_in_buffer: *const c_void,
+        n_in_buffer_size: u32,
+        lp_out_buffer: *mut c_void,
+        n_out_buffer_size: u32,
+        lp_bytes_returned: *mut u32,
+        lp_overlapped: *mut c_void,
+    ) -> i32;
 }

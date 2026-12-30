@@ -67,7 +67,7 @@ fn e2e_web_auth_assets_and_full_api_routes() {
 
     let hz = dispatch_api_with(&rt, &pipe, "GET", "/healthz", &json!({})).unwrap();
     assert_eq!(hz["ok"], true);
-    assert_eq!(hz["version"], "2.0.0");
+    assert_eq!(hz["version"], "2.1.0");
 
     let task = dispatch_api_with(
         &rt,
@@ -79,6 +79,18 @@ fn e2e_web_auth_assets_and_full_api_routes() {
     .unwrap();
     let tid = task["id"].as_str().unwrap();
     assert_eq!(task["status"], "queued");
+    assert!(resolve_asset("/assets/views/brain_input.js").is_some());
+    let goals = dispatch_api_with(&rt, &pipe, "GET", &format!("/api/tasks/goals?id={tid}"), &json!({})).unwrap();
+    assert_eq!(goals["nodes"].as_array().unwrap().len(), 3);
+    let adv = dispatch_api_with(
+        &rt,
+        &pipe,
+        "POST",
+        "/api/tasks/goals/advance",
+        &json!({"task_id": tid, "observed": "已查得 7zip.7zip", "completed": true}),
+    )
+    .unwrap();
+    assert_eq!(adv["active_node"]["phase_kind"], "publish");
 
     let paused = dispatch_api_with(&rt, &pipe, "POST", "/api/tasks/pause", &json!({"task_id": tid})).unwrap();
     assert_eq!(paused["status"], "paused");
@@ -153,6 +165,15 @@ fn e2e_web_auth_assets_and_full_api_routes() {
     .unwrap();
     let mem = dispatch_api_with(&rt, &pipe, "GET", "/api/memory?q=%E9%9D%99%E9%BB%98", &json!({})).unwrap();
     assert_eq!(mem["items"].as_array().unwrap().len(), 1);
+    let mid = mem["items"][0]["id"].as_i64().unwrap();
+    let pin_res = dispatch_api_with(&rt, &pipe, "POST", "/api/memory/pin", &json!({"id": mid, "pinned": true})).unwrap();
+    assert_eq!(pin_res["ok"], true);
+    let eps = dispatch_api_with(&rt, &pipe, "GET", "/api/memory/episodes", &json!({})).unwrap();
+    assert!(eps["items"].is_array());
+    let gc_res = dispatch_api_with(&rt, &pipe, "POST", "/api/maintenance/gc", &json!({})).unwrap();
+    assert_eq!(gc_res["ok"], true);
+    let forget_res = dispatch_api_with(&rt, &pipe, "POST", "/api/memory/forget", &json!({"id": mid})).unwrap();
+    assert_eq!(forget_res["ok"], true);
 
     let evs = dispatch_api_with(&rt, &pipe, "GET", "/api/events", &json!({})).unwrap();
     assert!(!evs["items"].as_array().unwrap().is_empty());
@@ -173,14 +194,14 @@ fn e2e_mcp_stdio_hitl_and_pack_expert() {
         &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}),
     );
     assert_eq!(r_init["result"]["serverInfo"]["name"], "baizhi-employee");
-    assert_eq!(r_init["result"]["serverInfo"]["version"], "2.0.0");
+    assert_eq!(r_init["result"]["serverInfo"]["version"], "2.1.0");
 
     let r_list = handle_rpc_request(
         &rt,
         &pipe,
         &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
     );
-    assert_eq!(r_list["result"]["tools"].as_array().unwrap().len(), 17);
+    assert_eq!(r_list["result"]["tools"].as_array().unwrap().len(), 18);
 
     // 2. MCP 发起人机验证接管 -> Human-Lock 阻断鼠标 -> Web API 解除锁定 -> 鼠标恢复
     let r_hitl = handle_rpc_request(
@@ -234,6 +255,50 @@ fn e2e_mcp_stdio_hitl_and_pack_expert() {
     );
     let ok_body: Value = serde_json::from_str(r_ok["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(ok_body["ok"], true);
+
+    // 2.5 双脑配置 API + MCP 原生 image 内容块回传验证
+    let brain_st = dispatch_api_with(&rt, &pipe, "GET", "/api/brain/status", &json!({})).unwrap();
+    assert!(brain_st["configured_mode"].is_string());
+    let cfg_res = dispatch_api_with(
+        &rt,
+        &pipe,
+        "POST",
+        "/api/brain/config",
+        &json!({"mode": "native_llm", "mcp_inline_image": true}),
+    )
+    .unwrap();
+    assert_eq!(cfg_res["ok"], true);
+    assert_eq!(cfg_res["status"]["configured_mode"], "native_llm");
+    assert_eq!(cfg_res["status"]["mcp_inline_image"], true);
+    let r_cap = handle_rpc_request(
+        &rt,
+        &pipe,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {"name": "bzemp_screen_capture", "arguments": {"annotate": false}}
+        }),
+    );
+    let cap_blocks = r_cap["result"]["content"].as_array().unwrap();
+    assert_eq!(cap_blocks.len(), 2);
+    assert_eq!(cap_blocks[1]["type"], "image");
+    assert_eq!(cap_blocks[1]["mimeType"], "image/png");
+    assert!(!cap_blocks[1]["data"].as_str().unwrap().is_empty());
+
+    // 2.6 输入后端状态与拟人动力学档位热切换验证
+    let inp_st = dispatch_api_with(&rt, &pipe, "GET", "/api/input/status", &json!({})).unwrap();
+    assert!(inp_st["active_backend"]["name"].is_string());
+    let inp_upd = dispatch_api_with(
+        &rt,
+        &pipe,
+        "POST",
+        "/api/input/profile",
+        &json!({"profile": "careful_browse"}),
+    )
+    .unwrap();
+    assert_eq!(inp_upd["ok"], true);
+    assert_eq!(inp_upd["status"]["profile"], "careful_browse");
 
     // 3. pack_expert 输出完整专家包且无 Windows UNC 扩展前缀
     let exp_dir = root.join("exp");

@@ -23,7 +23,17 @@ pub trait DesktopDriver: Send + Sync {
     fn inspect_active_ui_elements(&self, max_elements: usize) -> Result<Vec<UiElement>>;
     fn manage_window(&self, query: &str, op: &str, rect: Option<Rect>) -> Result<String>;
     fn mouse_action(&self, action: &MouseAction) -> Result<String>;
+    fn mouse_action_in_rect(&self, action: &MouseAction, _target_rect: Option<Rect>) -> Result<String> {
+        self.mouse_action(action)
+    }
     fn keyboard_action(&self, action: &KeyboardAction) -> Result<String>;
+    fn set_human_lock(&self, _locked: bool) {}
+    fn input_status(&self) -> Value {
+        json!({"active_backend": {"name": self.backend_name()}, "profile": "natural_default"})
+    }
+    fn set_input_profile(&self, _profile: &str, _backend: Option<&str>) -> Result<Value> {
+        Ok(self.input_status())
+    }
     fn software_manage(&self, action: &SoftwareAction) -> Result<Value>;
     fn shell_exec(&self, command: &str, cwd: Option<&Path>, timeout_secs: u64) -> Result<ShellOutput>;
 }
@@ -34,7 +44,7 @@ pub fn default_driver(root: &Path) -> Box<dyn DesktopDriver> {
         .unwrap_or(false);
     #[cfg(target_os = "windows")]
     if !force_mock {
-        return Box::new(crate::win32::Win32DesktopDriver::new());
+        return Box::new(crate::win32::Win32DesktopDriver::new(root));
     }
     let _ = force_mock;
     Box::new(mock::MockDesktopDriver::new(root))

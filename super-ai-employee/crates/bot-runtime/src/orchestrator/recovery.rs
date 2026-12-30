@@ -2,7 +2,7 @@ use bot_core::{now, TaskStatus};
 use bot_store::{repo, Store};
 use serde_json::json;
 
-/// 启动自愈：扫描租约过期的残留 `running` 任务，保留检查点安全回退为 `paused`。
+/// 启动自愈：扫描 60s 短租约过期的残留 `running` 任务，保留检查点自动恢复为 `queued` 以便分钟级续跑。
 pub fn recover_interrupted_on_boot(store: &Store) -> usize {
     let Ok(conn) = store.open() else {
         return 0;
@@ -15,8 +15,8 @@ pub fn recover_interrupted_on_boot(store: &Store) -> usize {
         let _ = repo::tasks::set_status(
             &conn,
             id,
-            TaskStatus::Paused,
-            "引擎重启自愈：已保留上次检查点，可一键续跑",
+            TaskStatus::Queued,
+            "引擎重启自愈：短租约已过期，保留上次检查点自动恢复待续跑",
         );
         let _ = repo::events::append(
             &conn,

@@ -65,12 +65,12 @@ window.BzTasksView = (() => {
       box.appendChild(mk('div', '', t.goal));
       box.appendChild(mk('small', '', '步数 ' + t.steps_used + ' · 更新 ' + t.updated_text + (t.note ? ' · ' + t.note : '')));
       const acts = mk('div', 'row gap-top');
-      const runBtn = mk('button', '', '交给百智办公执行');
+      const runBtn = mk('button', '', '启动自主执行');
       runBtn.onclick = async () => {
         try {
-          toast('正在后台向百智办公派发任务 ' + t.id + ' …');
+          toast('正在按双脑路由启动任务 ' + t.id + ' …');
           await api('POST', '/api/tasks/dispatch', { task_id: t.id, async: true });
-          toast('任务 ' + t.id + ' 已提交百智办公后台执行，页面将自动同步进度');
+          toast('任务 ' + t.id + ' 已提交后台执行，页面将自动同步进度');
           onRefresh();
         } catch (err) { toast(err.message, true); onRefresh(); }
       };
@@ -83,15 +83,20 @@ window.BzTasksView = (() => {
       const cpBox = mk('div', 'cp-box hidden');
       const detailBtn = mk('button', 'sec', '检查点');
       detailBtn.onclick = async () => {
-        if (!cpBox.classList.contains('hidden')) {
-          cpBox.classList.add('hidden');
-          return;
-        }
+        if (!cpBox.classList.contains('hidden')) { cpBox.classList.add('hidden'); return; }
         const detail = await api('GET', '/api/tasks/detail?id=' + encodeURIComponent(t.id));
         clearNode(cpBox);
         const cps = detail.checkpoints || [];
         if (!cps.length) cpBox.appendChild(mk('small', '', '暂无检查点记录。'));
         cps.forEach(c => cpBox.appendChild(mk('div', '', '阶段 #' + c.stage_no + '：' + c.summary + (c.url ? ' [' + c.url + ']' : ''))));
+        cpBox.classList.remove('hidden');
+      };
+      const goalBtn = mk('button', 'sec', '目标树');
+      goalBtn.onclick = async () => {
+        const g = await api('GET', '/api/tasks/goals?id=' + encodeURIComponent(t.id));
+        clearNode(cpBox);
+        (g.nodes || []).forEach((n, idx) => cpBox.appendChild(mk('div', '', (idx + 1) + '. [' + n.status + '|' + n.phase_kind + '] ' + n.objective)));
+        if ((g.reflections || []).length) cpBox.appendChild(mk('small', '', '最近反思：' + g.reflections[0].next_adjustment));
         cpBox.classList.remove('hidden');
       };
       acts.appendChild(runBtn);
@@ -107,6 +112,7 @@ window.BzTasksView = (() => {
         acts.appendChild(pauseBtn);
       }
       acts.appendChild(detailBtn);
+      acts.appendChild(goalBtn);
       box.appendChild(acts);
       box.appendChild(cpBox);
       tl.appendChild(box);

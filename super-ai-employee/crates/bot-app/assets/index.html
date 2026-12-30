@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>百智超级 AI 员工工作台 · Bot 2.0</title>
+  <title>超级 AI 员工工作台 · Bot 2.1</title>
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <main>
   <header>
     <div>
-      <h1>百智超级 AI 员工（Bot 2.0 · Windows 正式桌面引擎）</h1>
-      <small class="subtitle">百智办公底座 · 5层9Crate模块化架构 · UIA+SoM看屏 · CDP浏览器 · HITL合规接管</small>
+      <h1>超级 AI 员工（Bot 2.1 · 双脑自主 + 拟人键鼠 + 轻量认知记忆）</h1>
+      <small class="subtitle">自有 VLM/LLM 主脑与百智办公可选协同 · 10 Crate DAG · 拟人生物力学 · 四层认知记忆 · HITL 急停锁</small>
     </div>
     <div class="row">
-      <span class="pill"><span id="bzDot" class="dot"></span><span id="bzText">探测百智办公…</span></span>
+      <span class="pill"><span id="bzDot" class="dot"></span><span id="bzText">探测大脑与百智…</span></span>
       <span class="pill" id="backendPill">桌面驱动：加载中</span>
     </div>
   </header>
@@ -29,18 +29,19 @@
   <div id="toast"></div>
 
   <nav>
-    <button class="active" data-tab="tasks">长任务与派单</button>
+    <button class="active" data-tab="tasks">长任务与目标树</button>
+    <button data-tab="brain">双脑与拟人引擎</button>
     <button data-tab="approvals">审批与接管</button>
     <button data-tab="desktop">实时看屏 (SoM)</button>
     <button data-tab="vault">Vault 凭据盲填</button>
-    <button data-tab="memory">记忆与策略护栏</button>
-    <button data-tab="events">审计时间线</button>
+    <button data-tab="memory">认知记忆与策略</button>
+    <button data-tab="events">技能与审计流</button>
   </nav>
 
   <section id="tab-tasks">
     <div class="grid">
       <div class="card">
-        <h2>新建长任务</h2>
+        <h2>新建长任务（自动生成 GoalGraph 目标树）</h2>
         <div class="row gap-bottom">
           <button class="sec" id="presetInstall">预设：安装软件</button>
           <button class="sec" id="presetBrowser">预设：浏览器调研</button>
@@ -52,8 +53,8 @@
         <textarea id="tGoal" rows="4" placeholder="写明希望 AI 员工在 Windows 桌面上完成的目标与验收条件"></textarea>
         <div class="grid">
           <div>
-            <label>绑定百智办公项目（桌面围观）</label>
-            <select id="tProject"><option value="">CLI 独立模式 / 自动探测</option></select>
+            <label>绑定百智办公项目（可选）</label>
+            <select id="tProject"><option value="">自有 VLM 主脑 / 自动探测</option></select>
           </div>
           <div>
             <label>调度模式</label>
@@ -68,8 +69,52 @@
         <button id="btnCreateTask">创建长任务</button>
       </div>
       <div class="card">
-        <div class="row"><h2>任务队列</h2><button class="sec" id="btnRefreshTasks">刷新</button></div>
+        <div class="row"><h2>任务队列与目标树</h2><button class="sec" id="btnRefreshTasks">刷新</button></div>
         <div id="taskList"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-brain" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>双脑路由与自有 VLM 配置</h2>
+        <div id="brainStatusBox" class="list-item"></div>
+        <label>运行模式</label>
+        <select id="brainMode">
+          <option value="auto">auto（有自有 LLM 优先，无则回退百智）</option>
+          <option value="native_llm">native_llm（纯自有 LLM/VLM 零百智依赖）</option>
+          <option value="hybrid">hybrid（自有主脑 + 百智可选协作）</option>
+          <option value="baizhi_fallback">baizhi_fallback（仅使用百智办公）</option>
+        </select>
+        <label>OpenAI 兼容 Base URL</label>
+        <input id="brainBaseUrl" placeholder="https://api.openai.com/v1 或 http://127.0.0.1:11434/v1">
+        <label>主模型名称</label>
+        <input id="brainModel" placeholder="gpt-4o / qwen2.5-vl-72b / deepseek-chat">
+        <div class="row gap-bottom">
+          <input type="checkbox" id="brainInlineImg"><label for="brainInlineImg">MCP 工具回传原生多模态图片块</label>
+        </div>
+        <button id="btnSaveBrain">保存双脑配置</button>
+      </div>
+      <div class="card">
+        <h2>拟人键鼠动力学与磁盘自维护</h2>
+        <div id="inputStatusBox" class="list-item"></div>
+        <label>真人动力学人设档位</label>
+        <select id="inputProfile">
+          <option value="natural_default">natural_default（日常真人默认）</option>
+          <option value="careful_browse">careful_browse（谨慎浏览）</option>
+          <option value="fast_operator">fast_operator（熟练办公）</option>
+        </select>
+        <label>底层输入后端偏好</label>
+        <select id="inputBackendPref">
+          <option value="auto">auto（优先 virtual-hid-vhf，未装自动降级 SendInput）</option>
+          <option value="virtual_hid_vhf">virtual_hid_vhf（UMDF2 VHF 虚拟 HID）</option>
+          <option value="win32_send_input">win32_send_input（Level 0 零驱动）</option>
+        </select>
+        <div class="row gap-top">
+          <button id="btnSaveInput">切换拟人档位</button>
+          <button class="sec" id="btnRunGc">立即执行磁盘 GC 与记忆巩固</button>
+        </div>
       </div>
     </div>
   </section>
@@ -79,7 +124,7 @@
       <div class="card"><h2>Tier 2 敏感操作审批单</h2><div id="approvalList"></div></div>
       <div class="card">
         <h2>HITL 人机验证 / 登录 / 支付接管工单</h2>
-        <small>遇到 CAPTCHA、扫码登录、2FA 或支付确认时自动冻结键鼠，由真人在桌面完成后点此恢复。</small>
+        <small>遇到 CAPTCHA、扫码登录、2FA 或支付确认时 ≤15ms 急停冻结键鼠，由真人在桌面完成后点此恢复。</small>
         <div id="takeoverList" class="gap-top"></div>
       </div>
     </div>
@@ -105,8 +150,8 @@
   <section id="tab-vault" class="hidden">
     <div class="grid">
       <div class="card">
-        <h2>新增加密凭据（AES-256-GCM 盲填）</h2>
-        <small>模型永远看不到明文，只能按域名/应用白名单盲填；严禁存储银行卡 CVV。</small>
+        <h2>新增加密凭据（AES-256-GCM + Windows DPAPI）</h2>
+        <small>模型永远看不到明文，只能按域名/真实前台应用白名单盲填；严禁存储银行卡 CVV。</small>
         <label>别名（alias）</label><input id="vAlias" placeholder="例如：github_work">
         <label>明文凭据</label><input id="vSecret" type="password" placeholder="输入密码或令牌">
         <label>允许域名（逗号分隔）</label><input id="vDomains" placeholder="github.com, baizhi.cloud">
@@ -120,12 +165,14 @@
   <section id="tab-memory" class="hidden">
     <div class="grid">
       <div class="card">
-        <h2>长期操作记忆检索（FTS5 + 中文 bigram）</h2>
+        <h2>L3 长期认知事实（FTS5 + 艾宾浩斯权重）与 L2 情景时间线</h2>
         <div class="row">
           <input id="memQuery" class="flex1" placeholder="输入关键词搜索软件路径、SOP 或避坑经验">
           <button id="btnSearchMem">检索</button>
         </div>
         <div id="memList"></div>
+        <h3 class="gap-top">L2 近期情景记忆（看过什么 / 做过什么）</h3>
+        <div id="episodeList"></div>
       </div>
       <div class="card">
         <h2>确定性策略护栏（deny &gt; ask &gt; allow）</h2>
@@ -161,6 +208,7 @@
 </main>
 <script src="/assets/api.js"></script>
 <script src="/assets/views/tasks.js"></script>
+<script src="/assets/views/brain_input.js"></script>
 <script src="/assets/views/governance.js"></script>
 <script src="/assets/views/desktop.js"></script>
 <script src="/assets/views/vault_memory.js"></script>

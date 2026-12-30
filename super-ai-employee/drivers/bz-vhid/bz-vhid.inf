@@ -1,0 +1,69 @@
+; Super AI Employee Bot 2.1 - UMDF2 Virtual HID (VHF) Device INF
+[Version]
+Signature="$WINDOWS NT$"
+Class=HIDClass
+ClassGuid={745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider=%ManufacturerName%
+CatalogFile=bz-vhid.cat
+DriverVer=04/20/2026,2.1.0.0
+PnpLockdown=1
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTamd64.10.0
+
+[Standard.NTamd64.10.0]
+%DeviceName%=BzVhid_Install, Root\BzVirtualHid
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+bz-vhid.dll = 1
+
+[DestinationDirs]
+UMDriverCopy = 12,UMDF
+
+[BzVhid_Install.NT]
+CopyFiles=UMDriverCopy
+
+[BzVhid_Install.NT.HW]
+AddReg=BzVhid_AddReg_HW
+
+[BzVhid_AddReg_HW]
+HKR,,"LowerFilters",0x00010008,"vhf"
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;IU)"
+
+[BzVhid_Install.NT.Services]
+AddService=WUDFRd,0x000001fa,WUDFRD_ServiceInstall
+AddService=vhf,0x00000000,Vhf_ServiceInstall
+
+[WUDFRD_ServiceInstall]
+DisplayName = %WudfRdDisplayName%
+ServiceType = 1
+StartType   = 3
+ErrorControl= 1
+ServiceBinary = %12%\WUDFRd.sys
+
+[Vhf_ServiceInstall]
+ServiceType = 1
+StartType   = 3
+ErrorControl= 1
+ServiceBinary = %12%\drivers\vhf.sys
+
+[BzVhid_Install.NT.Wdf]
+UmdfService=BzVhid,BzVhid_Install_Wdf
+UmdfServiceOrder=BzVhid
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+
+[BzVhid_Install_Wdf]
+UmdfLibraryVersion=2.15.0
+ServiceBinary=%12%\UMDF\bz-vhid.dll
+
+[UMDriverCopy]
+bz-vhid.dll
+
+[Strings]
+ManufacturerName="Super AI Employee Project"
+DiskName="Super AI Employee Virtual HID Installation Disk"
+DeviceName="Super AI Employee Virtual HID Composite (Mouse + Keyboard)"
+WudfRdDisplayName="Windows Driver Foundation - User-mode Driver Framework Reflector"

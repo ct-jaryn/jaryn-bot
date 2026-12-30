@@ -42,11 +42,11 @@ pub fn compute_next_due(schedule: &Value, after_ts: i64) -> Option<i64> {
     }
 }
 
-/// 查询下一条到期可执行任务（若桌面处于 Human-Lock 锁定态则自动让路）。
+/// 查询下一条到期可执行任务（包含定时任务与 GoalGraph 跨天唤醒节点；Human-Lock 期间自动让路）。
 pub fn find_due_task(store: &Store) -> Option<String> {
     let conn = store.open().ok()?;
     if repo::takeovers::find_any_open(&conn).ok().flatten().is_some() {
         return None;
     }
-    repo::tasks::find_due_task(&conn)
+    repo::tasks::find_due_task(&conn).or_else(|| repo::goals::find_due_goal_task(&conn, bot_core::now()))
 }

@@ -101,6 +101,19 @@ pub fn list_open_for_task(conn: &Connection, task_id: &str) -> Result<Vec<Value>
     Ok(rows)
 }
 
+pub fn list_protected_screenshots(conn: &Connection) -> Vec<String> {
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT screenshot_path FROM human_takeovers WHERE status = 'open' AND screenshot_path != ''",
+    ) else {
+        return vec![];
+    };
+    let res = match stmt.query_map([], |r| r.get::<_, String>(0)) {
+        Ok(it) => it.flatten().collect(),
+        Err(_) => vec![],
+    };
+    res
+}
+
 pub fn list_recent(conn: &Connection) -> Result<Vec<Value>> {
     let mut stmt = conn.prepare(
         "SELECT id, task_id, reason_kind, summary, window_title, url, screenshot_path, status, created_at, human_note

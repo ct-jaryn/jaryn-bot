@@ -46,6 +46,19 @@ pub fn advance_task_progress(
     Ok(())
 }
 
+pub fn list_recent_screenshots(conn: &Connection, limit: i64) -> Vec<String> {
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT screenshot_path FROM task_checkpoints WHERE screenshot_path != '' ORDER BY id DESC LIMIT ?",
+    ) else {
+        return vec![];
+    };
+    let res = match stmt.query_map(params![limit.clamp(1, 200)], |r| r.get::<_, String>(0)) {
+        Ok(it) => it.flatten().collect(),
+        Err(_) => vec![],
+    };
+    res
+}
+
 pub fn list_recent(conn: &Connection, task_id: &str, limit: i64) -> Result<Vec<Value>> {
     let mut stmt = conn.prepare(
         "SELECT id, stage_no, summary, window_title, url, screenshot_path, payload_json, created_at

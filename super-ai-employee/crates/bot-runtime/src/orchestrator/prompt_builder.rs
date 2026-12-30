@@ -1,4 +1,4 @@
-use super::task_svc::get_task_detail;
+use super::{memory_svc, task_svc::get_task_detail};
 use anyhow::Result;
 use bot_store::{repo, Store};
 
@@ -40,17 +40,14 @@ pub fn build_dispatch_prompt(store: &Store, task_id: &str) -> Result<String> {
         }
     }
 
-    if let Ok(memories) = repo::memory::search(&conn, name, None, 5) {
-        if !memories.is_empty() {
-            prompt.push_str("\n【相关历史操作记忆】\n");
-            for m in memories {
-                prompt.push_str(&format!(
-                    "- [{}] {}\n",
-                    m["key"].as_str().unwrap_or(""),
-                    m["content"].as_str().unwrap_or("")
-                ));
-            }
-        }
+    let goal_ctx = super::goal_svc::format_goal_graph_prompt(store, task_id);
+    if !goal_ctx.is_empty() {
+        prompt.push_str(&goal_ctx);
+    }
+
+    let cognitive_ctx = memory_svc::build_cognitive_context(store, &format!("{name} {goal}"), "");
+    if !cognitive_ctx.is_empty() {
+        prompt.push_str(&cognitive_ctx);
     }
 
     prompt.push_str(

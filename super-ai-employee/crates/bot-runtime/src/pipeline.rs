@@ -3,7 +3,7 @@ use crate::{
     orchestrator::{approval_svc, hitl_svc, hitl_svc::TakeoverInput},
 };
 use anyhow::{bail, Result};
-use bot_core::{PolicyDecision, RiskTier, ToolSpec};
+use bot_core::{PolicyDecision, RiskTier, ToolExecutor, ToolSpec};
 use bot_policy::{evaluate, EvalInput};
 use bot_store::repo;
 use serde_json::{json, Value};
@@ -86,7 +86,13 @@ impl ToolPipeline {
 
         let call_ctx = GateCallCtx { task_id, tool: tool_name, target: &target, args };
         if let Some(early) = handle_gate_decision(rt, &call_ctx, decision)? {
+            if early["human_lock_active"].as_bool() == Some(true) {
+                rt.driver.set_human_lock(true);
+            }
             return Ok(early);
+        }
+        if handler.is_mutating_desktop(args) {
+            rt.driver.set_human_lock(false);
         }
 
         let result = handler.execute(rt, args)?;
@@ -99,6 +105,22 @@ impl ToolPipeline {
             &handler.audit_detail(tool_name, args),
         );
         Ok(result)
+    }
+}
+
+/// 将 `Runtime + ToolPipeline` 暴露为 `bot_core::ToolExecutor`，供 `bot-brain` 自主循环直调工具。
+pub struct RuntimeToolExecutor<'a> {
+    pub rt: &'a Runtime,
+    pub pipe: &'a ToolPipeline,
+}
+
+impl ToolExecutor for RuntimeToolExecutor<'_> {
+    fn list_tool_specs(&self) -> Value {
+        self.pipe.tool_definitions_json()
+    }
+
+    fn invoke_tool(&self, name: &str, args: &Value, is_background: bool) -> Result<Value> {
+        self.pipe.invoke(self.rt, name, args, is_background)
     }
 }
 

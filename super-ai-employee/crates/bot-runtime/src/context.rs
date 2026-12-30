@@ -14,6 +14,7 @@ impl Runtime {
     pub fn open(root: &Path) -> Result<Self> {
         let store = Store::init(root)?;
         let driver = default_driver(root);
+        sync_driver_human_lock(&store, driver.as_ref());
         Ok(Self { store, driver })
     }
 
@@ -21,11 +22,21 @@ impl Runtime {
     pub fn open_mock(root: &Path) -> Result<Self> {
         let store = Store::init(root)?;
         let driver = Box::new(MockDesktopDriver::new(root));
+        sync_driver_human_lock(&store, driver.as_ref());
         Ok(Self { store, driver })
     }
 
     pub fn with_driver(store: Store, driver: Box<dyn DesktopDriver>) -> Self {
+        sync_driver_human_lock(&store, driver.as_ref());
         Self { store, driver }
+    }
+}
+
+fn sync_driver_human_lock(store: &Store, driver: &dyn DesktopDriver) {
+    if let Ok(conn) = store.open() {
+        if let Ok(Some(_)) = repo::takeovers::find_any_open(&conn) {
+            driver.set_human_lock(true);
+        }
     }
 }
 

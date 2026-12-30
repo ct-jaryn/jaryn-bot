@@ -1,9 +1,12 @@
 pub mod approvals;
 pub mod checkpoints;
+pub mod episodes;
 pub mod events;
+pub mod goals;
 pub mod memory;
 pub mod policy_rules;
 pub mod sessions;
 pub mod takeovers;
 pub mod tasks;
 pub mod vault;
+pub mod vectors;

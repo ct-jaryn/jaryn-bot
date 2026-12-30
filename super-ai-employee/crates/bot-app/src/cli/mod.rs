@@ -1,3 +1,4 @@
+pub mod bot21;
 pub mod doctor;
 pub mod governance;
 pub mod pack_expert;
@@ -70,6 +71,10 @@ pub fn run(raw_args: &[String]) -> Result<()> {
         "policy" => governance::handle_policy(&rt, &args[1..])?,
         "skill" => governance::handle_skill(&rt, &args[1..])?,
         "session" => governance::handle_session(&rt, &args[1..])?,
+        "brain" => bot21::handle_brain(&rt, &args[1..])?,
+        "input" => bot21::handle_input(&rt, &args[1..])?,
+        "gc" => bot21::handle_gc(&rt)?,
+        "goal" => bot21::handle_goal(&rt, &args[1..])?,
         other => bail!("未知子命令：{other}（运行 bz-emp --help 查看帮助）"),
     }
     Ok(())
@@ -77,13 +82,17 @@ pub fn run(raw_args: &[String]) -> Result<()> {
 
 fn print_help() {
     println!(
-        "百智超级 AI 员工引擎 Bot 2.0 (bz-emp v{})\n\n\
+        "百智超级 AI 员工引擎 Bot 2.1 (bz-emp v{})\n\n\
          用法：bz-emp [--data <目录>] <子命令> [参数]\n\n\
          常用子命令：\n\
-           doctor                                     环境、桌面驱动与百智办公连通自检\n\
+           doctor                                     环境、双脑、输入驱动与百智办公连通自检\n\
            serve [--addr 127.0.0.1:17920]             启动本地中枢、调度器与中文工作台\n\
            mcp                                        以 stdio MCP Server 运行（供百智办公挂载）\n\
            pack-expert [--out <目录>]                 生成可导入百智办公的超级 AI 员工专家包\n\
+           brain status | mode <auto|native_llm|baizhi_fallback|hybrid>\n\
+           input status | profile <natural_default|careful_browse|fast_operator>\n\
+           gc                                         一键执行磁盘自维护 GC 与情景记忆巩固\n\
+           goal list <task_id>                        查看任务跨天不断链目标树 (GoalGraph) 与反思\n\
            capture [--som]                            抓取桌面画面并可选叠加 SoM 元素编号\n\
            task create --name <名> --goal <目标>      创建长任务（支持 --project / --category）\n\
            task from-preset <json> [--project <id>]   从 presets/*.json 一键导入并创建任务\n\

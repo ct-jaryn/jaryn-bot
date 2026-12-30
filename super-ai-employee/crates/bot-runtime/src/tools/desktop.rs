@@ -216,6 +216,7 @@ impl ToolHandler for MouseActionTool {
         let act_name = args["action"].as_str().context("缺少 action")?;
         let mut x = args["x"].as_i64().map(|n| n as i32);
         let mut y = args["y"].as_i64().map(|n| n as i32);
+        let mut target_rect = None;
         if let Some(el_id) = args["element_id"].as_u64() {
             let found = rt
                 .driver
@@ -226,6 +227,7 @@ impl ToolHandler for MouseActionTool {
             let (cx, cy) = found.rect.center();
             x = Some(cx);
             y = Some(cy);
+            target_rect = Some(found.rect);
         }
         let ma = MouseAction {
             action: act_name.to_string(),
@@ -235,7 +237,8 @@ impl ToolHandler for MouseActionTool {
             to_y: args["to_y"].as_i64().map(|n| n as i32),
             delta_y: args["delta_y"].as_i64().map(|n| n as i32),
         };
-        Ok(json!({"ok": true, "message": rt.driver.mouse_action(&ma)?, "resolved_coord": [x, y]}))
+        let msg = rt.driver.mouse_action_in_rect(&ma, target_rect)?;
+        Ok(json!({"ok": true, "message": msg, "resolved_coord": [x, y]}))
     }
 }
 

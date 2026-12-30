@@ -6,7 +6,7 @@ use super::{
 use anyhow::{ensure, Result};
 use bot_runtime::{
     build_default_pipeline,
-    orchestrator::{dispatch_svc, recovery, scheduler},
+    orchestrator::{dispatch_svc, gc_svc, recovery, scheduler},
     Runtime, ToolPipeline,
 };
 use bot_store::Store;
@@ -171,15 +171,23 @@ pub fn serve(root: PathBuf, addr: &str) -> Result<()> {
 }
 
 fn spawn_scheduler(store: Store) {
-    thread::spawn(move || loop {
-        if let Some(due_id) = scheduler::find_due_task(&store) {
-            let s = store.clone();
-            thread::spawn(move || {
-                if let Err(e) = dispatch_svc::dispatch_task_to_baizhi(&s, &due_id) {
-                    eprintln!("定时任务 {due_id} 派发异常：{e}");
-                }
-            });
+    thread::spawn(move || {
+        let mut ticks: u64 = 0;
+        loop {
+            if let Some(due_id) = scheduler::find_due_task(&store) {
+                let s = store.clone();
+                thread::spawn(move || {
+                    if let Err(e) = dispatch_svc::dispatch_task(&s, &due_id, true) {
+                        eprintln!("定时任务 {due_id} 后台派发异常：{e}");
+                    }
+                });
+            }
+            ticks += 1;
+            // 每约 30 分钟空闲时自动执行磁盘自维护 GC 与 L2->L3 情景巩固
+            if ticks.is_multiple_of(360) {
+                let _ = gc_svc::run_idle_gc_if_quiet(&store);
+            }
+            thread::sleep(Duration::from_secs(5));
         }
-        thread::sleep(Duration::from_secs(5));
     });
 }

@@ -28,9 +28,9 @@ mod tests {
     }
 
     #[test]
-    fn pipeline_registers_17_tools_window_capture_skills_and_hitl_lock() {
+    fn pipeline_registers_18_tools_window_capture_skills_and_hitl_lock() {
         let (dir, rt, pipe) = temp_runtime("hitl");
-        assert_eq!(pipe.tool_count(), 17);
+        assert_eq!(pipe.tool_count(), 18);
 
         // 验证单窗口局部 SoM 抓屏与 bzemp_skill_list
         let wcap = pipe
@@ -300,6 +300,103 @@ mod tests {
 
         // 治理边界：MCP 不可越权调用非白名单工具
         assert!(pipe.invoke(&rt, "resolve_approval", &json!({}), false).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cognitive_memory_consolidation_and_disk_gc_preserves_cookies_and_hitl() {
+        let (dir, rt, _pipe) = temp_runtime("mem_gc");
+
+        // 1. 写入两条同域名 L2 情景 -> 巩固提炼进 L3 -> 混合召回预算受控
+        for step in ["保存草稿 A", "保存草稿 B"] {
+            crate::orchestrator::memory_svc::record_episode(
+                &rt.store,
+                &repo::episodes::NewEpisode {
+                    task_id: "t_ops",
+                    app_or_domain: "weibo.com",
+                    what_seen: "微博发布页",
+                    what_done: step,
+                    outcome: "ok",
+                    entities: &["weibo.com".into()],
+                    screen_dhash: "",
+                    thumb_path: "",
+                },
+            )
+            .unwrap();
+        }
+        let cons = crate::orchestrator::memory_svc::consolidate_idle_episodes(&rt.store).unwrap();
+        assert_eq!(cons["consolidated_episodes"], 2);
+        assert_eq!(cons["distilled_memories"], 1);
+        let ctx = crate::orchestrator::memory_svc::build_cognitive_context(&rt.store, "weibo 草稿", "weibo");
+        assert!(ctx.contains("weibo.com"));
+        assert!(ctx.len() <= 3_800);
+
+        // 2. 磁盘 GC：保护 latest.png 与浏览器 Cookies，清理缓存（通过内存 config 触发超限）
+        let cfg_dir = dir.join("config");
+        fs::create_dir_all(&cfg_dir).unwrap();
+        fs::write(
+            cfg_dir.join("memory.toml"),
+            "[gc]\nscreenshots_max_mb = 0\nbrowser_cache_max_mb = 0\n",
+        )
+        .unwrap();
+        let shots = dir.join("screenshots");
+        fs::write(shots.join("latest.png"), vec![1u8; 32]).unwrap();
+        fs::write(shots.join("old_cap.png"), vec![2u8; 256]).unwrap();
+        let prof = dir.join("browser_profile").join("Default");
+        fs::create_dir_all(prof.join("Cache")).unwrap();
+        fs::write(prof.join("Cookies"), b"login_cookie_keep").unwrap();
+        fs::write(prof.join("Cache").join("c1.bin"), vec![9u8; 512]).unwrap();
+
+        let gc = crate::orchestrator::gc_svc::run_disk_gc(&rt.store).unwrap();
+        assert_eq!(gc["ok"], true);
+        assert!(shots.join("latest.png").exists(), "latest.png 必须保留");
+        assert!(!shots.join("old_cap.png").exists(), "超配额普通截图应被清理");
+        assert!(prof.join("Cookies").exists(), "浏览器登录态 Cookies 绝不可被清理");
+        assert!(!prof.join("Cache").join("c1.bin").exists(), "浏览器 Cache 应被回收");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn goal_graph_decomposition_reflection_and_four_class_fault_triage() {
+        use crate::orchestrator::{goal_svc, triage};
+        let (dir, rt, _pipe) = temp_runtime("goal_triage");
+
+        // 1. 创建 account_ops 长任务自动生成 5 阶段 GoalGraph (research->plan->draft->publish->review)
+        let task = task_svc::create_task(
+            &rt.store,
+            &json!({"name": "小红书周更运营", "category": "account_ops", "goal": "每周三篇图文草稿与复盘"}),
+        )
+        .unwrap();
+        let tid = task["id"].as_str().unwrap();
+        let g = goal_svc::get_goal_graph(&rt.store, tid).unwrap();
+        assert_eq!(g["nodes"].as_array().unwrap().len(), 5);
+        assert_eq!(g["active_node"]["phase_kind"], "research");
+
+        // 推进第一阶段 -> 自动激活 plan 并写入反思
+        let g2 = goal_svc::advance_active_node(&rt.store, tid, "已采集 5 条竞品爆文特征", true).unwrap();
+        assert_eq!(g2["active_node"]["phase_kind"], "plan");
+        assert_eq!(g2["reflections"].as_array().unwrap().len(), 1);
+
+        // 提示词自动包含 GoalGraph 进度
+        let prompt = prompt_builder::build_dispatch_prompt(&rt.store, tid).unwrap();
+        assert!(prompt.contains("GoalGraph 跨天目标树进度"));
+
+        // 2. 四类故障自动分级处置
+        assert_eq!(triage::classify_error("HTTP 429 rate limit exceeded"), triage::FaultClass::TransientNetwork);
+        assert_eq!(triage::classify_error("未在当前窗口 UIA 树中找到 SoM 元素 #5"), triage::FaultClass::UiDrift);
+        assert_eq!(triage::classify_error("检测到滑块人机验证 CAPTCHA"), triage::FaultClass::AuthOrCaptcha);
+        assert_eq!(triage::classify_error("触达日费用软上限 ($2.00)"), triage::FaultClass::BudgetOrSafety);
+
+        let tr1 = triage::apply_fault_triage(&rt.store, &task, tid, "HTTP 503 timeout").unwrap();
+        assert_eq!(tr1["fault_class"], "transient_network");
+        assert_eq!(tr1["next_status"], "queued");
+        assert_eq!(tr1["backoff_secs"], 10);
+
+        let tr_auth = triage::apply_fault_triage(&rt.store, &task, tid, "扫码登录失效 401").unwrap();
+        assert_eq!(tr_auth["fault_class"], "auth_or_captcha");
+        assert_eq!(tr_auth["next_status"], "waiting_human");
 
         let _ = fs::remove_dir_all(&dir);
     }

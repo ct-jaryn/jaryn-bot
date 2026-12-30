@@ -51,6 +51,44 @@ pub fn record_checkpoint(store: &Store, req: &CheckpointInput<'_>) -> Result<Val
     };
 
     repo::checkpoints::advance_task_progress(&conn, req.task_id, next_steps, new_status, &note)?;
+    drop(conn);
+    record_episode_and_event(store, req, cp_id, next_steps, max_steps, new_status);
+    Ok(json!({
+        "checkpoint_id": cp_id,
+        "task_id": req.task_id,
+        "stage_no": req.stage_no,
+        "steps_used": next_steps,
+        "max_steps": max_steps,
+        "status": new_status.as_str(),
+        "budget_exhausted": budget_exhausted
+    }))
+}
+
+fn record_episode_and_event(
+    store: &Store,
+    req: &CheckpointInput<'_>,
+    cp_id: i64,
+    next_steps: i64,
+    max_steps: i64,
+    new_status: TaskStatus,
+) {
+    let Ok(conn) = store.open() else {
+        return;
+    };
+    let dom = if !req.url.trim().is_empty() { req.url } else { req.window_title };
+    let _ = repo::episodes::insert(
+        &conn,
+        &repo::episodes::NewEpisode {
+            task_id: req.task_id,
+            app_or_domain: dom,
+            what_seen: if req.window_title.is_empty() { "任务阶段推进" } else { req.window_title },
+            what_done: req.summary,
+            outcome: if req.mark_completed { "ok" } else { "checkpoint" },
+            entities: &[],
+            screen_dhash: "",
+            thumb_path: req.screenshot_path,
+        },
+    );
     let _ = repo::events::append(
         &conn,
         req.task_id,
@@ -65,13 +103,4 @@ pub fn record_checkpoint(store: &Store, req: &CheckpointInput<'_>) -> Result<Val
             "status": new_status.as_str()
         }),
     );
-    Ok(json!({
-        "checkpoint_id": cp_id,
-        "task_id": req.task_id,
-        "stage_no": req.stage_no,
-        "steps_used": next_steps,
-        "max_steps": max_steps,
-        "status": new_status.as_str(),
-        "budget_exhausted": budget_exhausted
-    }))
 }

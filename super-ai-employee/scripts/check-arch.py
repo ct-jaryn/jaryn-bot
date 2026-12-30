@@ -34,6 +34,7 @@ ALLOWED_INTERNAL_DEPS = {
     "bot-desktop": {"bot-core"},
     "bot-browser": {"bot-core"},
     "bot-baizhi": {"bot-core"},
+    "bot-brain": {"bot-core"},
     "bot-runtime": {
         "bot-core",
         "bot-store",
@@ -42,6 +43,7 @@ ALLOWED_INTERNAL_DEPS = {
         "bot-desktop",
         "bot-browser",
         "bot-baizhi",
+        "bot-brain",
     },
     "bot-app": {
         "bot-core",
@@ -51,6 +53,7 @@ ALLOWED_INTERNAL_DEPS = {
         "bot-desktop",
         "bot-browser",
         "bot-baizhi",
+        "bot-brain",
         "bot-runtime",
     },
 }
@@ -174,8 +177,8 @@ def inspect_rust_functions(rel_path, prod_lines):
                 break
             j += 1
         if not found_body:
-            # 仍对 FFI/trait 签名检查参数（纯 Win32 ABI 声明豁免参数上限）
-            if not rel_path.endswith("win32/ffi.rs"):
+            # 仍对 FFI/trait 签名检查参数（纯 Win32 ABI 声明文件 *ffi.rs 豁免参数上限）
+            if not rel_path.endswith("ffi.rs"):
                 p_cnt = count_fn_params(" ".join(sig_buf))
                 if p_cnt > MAX_FN_PARAMS:
                     errors.append(
@@ -343,7 +346,7 @@ def main():
             print("  -", e)
         sys.exit(1)
 
-    print(f"ARCH GATE OK: {len(rs_files)} 个生产 Rust 文件、9 Crate DAG、函数粒度、SQL 隔离与工具文档全部合规")
+    print(f"ARCH GATE OK: {len(rs_files)} 个生产 Rust 文件、10 Crate DAG、函数粒度、SQL 隔离与工具文档全部合规")
 
 
 if __name__ == "__main__":

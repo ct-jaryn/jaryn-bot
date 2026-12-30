@@ -1,113 +1,97 @@
-# 百智超级 AI 员工（`baizhi-employee` / `bz-emp`）
+# 超级 AI 员工（`baizhi-employee` / `bz-emp` · Bot 2.1）
 
-**运行在正式 Windows 桌面上的 Rust 单二进制超级 AI 员工执行引擎**：当前 **v2.0.0 基线**已落地 5 层 9 Crate 架构并以本地**百智办公（MonkeyAI）**双向桥接驱动长任务；已定稿的 **Bot 2.1（Phase 6～9）演进蓝图**将进一步把百智办公解耦为**可选大脑与能力插件**，支持自有 LLM/VLM 多模态大脑直连、全虚拟化拟人键鼠（UMDF2 VHF + 真人生物力学动力学）、轻量四层认知记忆与跨天不断链目标自治。
+**运行在正式 Windows 桌面上的 Rust 单二进制超级 AI 员工执行引擎（v2.1.0）**：采用 **5 层 10 Crate Cargo Workspace** 架构，原生支持 **双脑可插拔路由（自有 OpenAI 兼容 LLM/VLM 多模态自主大脑 + 百智办公 MonkeyAI 可选插件/回退）**、**真人生物力学键鼠动力学与三级虚拟 HID（含 UMDF2 VHF 驱动开发套件）**、**单 SQLite 四层轻量认知记忆与全自动磁盘 GC**、**`GoalGraph` 跨天不断链目标树与 4 类故障分级处置**，以及严格的 **Tier 0~3 安全策略、AES-256-GCM + Windows DPAPI Vault 盲填与 ≤ 15ms `Human-Lock` 人机验证合规接管**。
 
-> 设计融合了 **`RSI-3.0`** 的单二进制 Rust 引擎、百智办公原生 MCP 双向桥接、长任务租约/断点恢复与严谨宪法体系，以及 **`jaryn-bot`** 的个人 AI 同事事件溯源、分级审批、看屏接管与 AES-256-GCM Vault 盲填模型。
+> 设计融合了 **`RSI-3.0`** 的单二进制 Rust 引擎、百智办公原生 MCP 双向桥接、长任务租约/断点恢复与严谨宪法体系，以及 **`jaryn-bot`** 的个人 AI 同事事件溯源、分级审批、看屏接管与 Vault 盲填模型。
 
 ---
 
-## 核心定位：为什么是「百智办公底座 + Rust Windows 桌面引擎」？
-
-传统 RPA 只能写死坐标、一改界面就崩；纯聊天机器人只会给建议、不能真动手；而无约束的桌面代理极易误删文件、泄露密码或撞上人机验证死循环。
-
-`baizhi-employee` 采用 **「双桥接（Dual-Bridge）+ 多通道感知执行 + 分级人工接管（HITL）」** 架构：
+## 核心能力矩阵（v2.1.0 全部落地）
 
 | 维度 | 能力说明 |
 | :--- | :--- |
-| **底座双向接入** | **v2.0.0 已落地**：引擎 ↔ 百智办公 `monkeyai-mcp` 双向 NDJSON 桥接（自动发现项目/模型、512 KiB/401 兜底轮询、并发防重派、会话窗口复用）+ 17 个 `bzemp_*` MCP 工具。<br>**Bot 2.1 演进设计（[07](docs/bot2/07-dual-brain-and-autonomy-design.md)）**：百智办公重构为**可选大脑与能力插件**——无自有 LLM 时借脑百智办公，配置自有 LLM/VLM API 后可独立直连或混合双脑协作。 |
-| **多通道看画面** | 正式 Windows 桌面支持 **GDI/Win32 高 DPI 截屏 + Windows UI Automation (UIA) 控件树提取 + 纯 Rust Set-of-Mark (SoM) 视觉编号框叠加**；浏览器内优先走 **Chrome DevTools Protocol (CDP)** 获取 DOM 与无障碍树（Bot 2.1 补齐 VLM `image_url`/MCP `image` 视觉闭环与原生 COM UIA）。 |
-| **真电脑动手能力** | **v2.0.0 已落地**：原生 Windows `SendInput` 键鼠、窗口控制、`winget` 静默装软件、防管道死锁 PowerShell、独立 Profile 真实 Chrome/Edge CDP。<br>**Bot 2.1 演进设计（[08](docs/bot2/08-virtual-hid-and-humanized-input.md)）**：引入**真人生物力学动力学层**（OU 节律漂移 + Fitts 弯曲鼠标轨迹/微震颤/过冲回拉 + 键盘 Dwell/Flight 节律）与三级 `InputBackend`（零驱动逐帧 `SendInput` / 纯软件全虚拟化 **UMDF2 VHF 复合 HID 驱动** / 可选 BLE HID 预留）。 |
-| **长任务与轻量记忆** | **v2.0.0 已落地**：SQLite WAL 事件溯源（10 表 + 事务化 FTS5 中文 bigram）+ 阶段检查点 + 租约心跳 + 定时调度 + 崩溃自愈。<br>**Bot 2.1 演进设计（[07](docs/bot2/07-dual-brain-and-autonomy-design.md) / [09](docs/bot2/09-lightweight-cognitive-memory.md)）**：`GoalGraph` 跨天不断链目标树、60s 短心跳租约、单 SQLite 四层轻量认知记忆（记住“看过什么、做过什么”）与 500 MB 截图/日志自动磁盘 GC。 |
-| **凭据盲填（Vault）** | AES-256-GCM 本地加密保险箱（Windows 原生 `BCryptGenRandom` CSPRNG / Unix `/dev/urandom` `0600` 分离保存）。**模型永远看不到明文密码**：浏览器盲填以 CDP 真实标签页 URL 核验反钓鱼白名单，桌面盲填禁用剪贴板直走 Unicode 注入防 `Win+V` 留痕。 |
-| **人机验证合规接管** | 遇到 CAPTCHA / 滑块 / Turnstile / 短信验证码 / 扫码登录 / 2FA / 支付确认时，**严禁自动破解或绕过**；引擎立刻将任务切换为 `waiting_human`，激活 Human-Lock 冻结键鼠与浏览器标签变更、保留现场截图并推送提醒（控制台每 8 秒自动轮询弹出），由真人在正式 Windows 桌面上直接完成验证后一键恢复续跑。 |
+| **双脑自主化（`bot-brain`）** | 支持 `auto` / `native_llm` / `hybrid` / `baizhi_fallback` 四种模式：配置 `BZ_EMP_LLM_API_KEY`（或本地 Ollama/vLLM）即可零百智依赖自主执行 OODA 视觉闭环；未配 API Key 时自动回退本机百智办公；`hybrid` 模式下额外提供 `bzemp_baizhi_delegate` 可选委托工具；内置 `rustls` TLS、dHash 视觉帧去重、工作记忆滚动压缩与 60s 短心跳租约。 |
+| **多通道看画面** | 正式 Windows 桌面支持 **GDI/Win32 Per-Monitor DPI v2 截屏 + 常驻 STA Windows UIA 控件树（消除冷启动）+ 纯 Rust Set-of-Mark (SoM) 编号框**；浏览器优先走 **Chrome DevTools Protocol (CDP)**；支持 `mcp_inline_image = true` 输出原生 MCP `image` 块。 |
+| **拟人动力学与虚拟 HID** | 纯 Rust **真人生物力学输入层**（OU 会话节律漂移 + Fitts 定律 + 贝塞尔弯曲 Minimum-Jerk + 8–12Hz 微震颤 + 过冲回拉 + 对数正态击键/CJK 短语节拍），统一挂载三级 `InputBackend`（Level 0 零驱动 `Win32SendInput` / Level 1 纯软件全虚拟化 `drivers/bz-vhid/` UMDF2 VHF 驱动 + 500ms 看门狗 / Level 2 BLE HID 预留）；任何 `Human-Lock` 触发后 ≤ 15ms 帧级急停并执行 `release_all()`。 |
+| **轻量四层认知记忆与 GC** | 单 SQLite WAL（14 张高内聚表，0 幽灵表）：L1 滚动工作记忆、L2 `episodes` 情景记忆（自动记录看过什么/做过什么）、L3 `memories`（FTS5 中文 bigram + 艾宾浩斯遗忘强化 + 置顶/遗忘 + 密文防注入）+ 可选 `memory_vectors`（int8 标量量化与 RRF 融合）、L4 `skills` 技能 SOP；后台空闲自动执行 500 MB 截屏 LRU（保护 `latest.png`/未决 HITL）、浏览器 Cache 瘦身（保留 Cookies 登录态）与 WAL 截断。 |
+| **GoalGraph 与故障分级** | 创建长任务自动生成分阶段跨天目标树（`goal_nodes` + `goal_reflections`），支持 4 类故障自动分级处置（瞬时网络/429 指数退避 10s/30s/120s、界面漂移看屏重定位、认证/验证码转 `waiting_human`、预算/安全红线自动暂停）。 |
+| **凭据盲填（Vault）** | AES-256-GCM 本地加密保险箱（Windows 下主密钥 `vault.key` 自动启用 `crypt32.dll` DPAPI 保护；Unix `0600`）。**模型永远看不到明文密码**：浏览器盲填强校验 CDP 真实标签页 URL，桌面盲填强校验系统真实前台进程名且强制 `no_clipboard = true`。 |
+| **人机验证合规接管** | 遇到 CAPTCHA / 滑块 / Turnstile / 短信验证码 / 扫码登录 / 2FA / 支付确认时，**严禁自动破解或绕过**；引擎立刻冻结键鼠、保留现场截图并推送 HTTPS Webhook 通知，由真人在正式 Windows 桌面上完成后一键解除恢复续跑。 |
 
 ---
 
 ## 快速开始
 
-### 1. 前置条件
-- **Windows 正式桌面环境（生产运行）**：Windows 10 / 11（已登录交互式桌面会话），已安装 Chrome 或 Edge、`winget`；智能大脑可选——v2.0.0 默认连接本机已登录的 **百智办公（MonkeyAI）**（`monkeyai-mcp.exe`），Bot 2.1（Phase 6 起）亦支持直接配置自有 LLM/VLM API 独立运行（此时无需安装百智办公）。
-- **开发 / 测试环境（macOS / Linux / Windows）**：Rust 1.80+ 工具链（本仓库内置离线构建脚本，支持非 Windows 环境以确定性仿真桌面驱动运行全套单元与集成测试）。
-
-### 2. 构建与自检
+### 1. 构建与自检
 ```bash
-# macOS / Linux 构建与全量测试（支持复用离线工具链）
+# macOS / Linux 离线架构门禁 + 全量测试 + Release 构建
 sh scripts/build-unix.sh test
 sh scripts/build-unix.sh build --release
 
-# Windows PowerShell 原生构建与打包专家包
+# Windows PowerShell 原生构建、Clippy 零警告门禁与专家包 ZIP 打包
 powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 ```
 
-### 3. 启动本地引擎并接入百智办公
+### 2. 启动本地引擎、双脑配置与控制台
 ```bash
-# 1) 环境与百智办公连接自检
+# 1) 环境、双脑、输入驱动与百智办公连通自检
 ./bz-emp doctor
 
-# 2) 生成可导入百智办公的专家包（含 expert.json / mcp.json / agent/expert.md）
-./bz-emp pack-expert
+# 2) 查看或切换双脑运行模式（API Key 仅通过 BZ_EMP_LLM_API_KEY 等环境变量注入，绝不落盘）
+./bz-emp brain status
+./bz-emp brain mode auto
 
-# 3) 启动本地超级 AI 员工中枢与可视化工作台（默认 127.0.0.1:17920，兼容 localhost 访问）
+# 3) 查看或切换拟人动力学人设档位
+./bz-emp input status
+./bz-emp input profile natural_default
+
+# 4) 启动本地超级 AI 员工中枢、定时调度器与中文工作台（默认 127.0.0.1:17920）
 ./bz-emp serve
-# 浏览器打开 http://127.0.0.1:17920（若配置 BZ_EMP_API_TOKEN，工作台会自动弹出令牌解锁条）
 
-# 4) 常用治理 CLI（--help/--version 零目录污染）
-./bz-emp policy list
-./bz-emp policy add --effect allow --tool "bzemp_software_*" --prefix "Microsoft." --note "预批微软包"
-./bz-emp policy remove 1
+# 5) 磁盘 GC、目标树查看与治理 CLI
+./bz-emp gc
+./bz-emp goal list <task_id>
+./bz-emp pack-expert
 ```
 
-在 Windows 正式桌面上可直接运行一键启动脚本，或通过仓库根级 GitHub Actions 工作流（`../.github/workflows/super-ai-employee-windows.yml`）在 `windows-latest` 自动完成 MSVC 编译、Clippy 零警告门禁、全量测试与 `bz-emp.exe` + 专家包 ZIP 产物构建：
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/start-windows.ps1
-```
+### 3. 可选：Windows 10/11 UMDF2 VHF 虚拟 HID 驱动（Level 1）
+普通用户无需安装任何驱动，引擎默认使用 Level 0 `Win32SendInput + 拟人动力学`。如需升级至硬件级纯软件虚拟 HID，请参见 [drivers/bz-vhid/README.md](drivers/bz-vhid/README.md) 使用管理员 PowerShell 在测试签名模式下编译并安装。
 
 ---
 
-## 典型长任务场景
+## 工程结构（Bot 2.1 · 5 层 10 Crate Cargo Workspace）
 
-仓库 [presets/](presets/) 目录内置了 3 类开箱即用的标准化任务模板与 SOP：
-1. **软件安装与环境配置**（[presets/install-software.json](presets/install-software.json)）：优先走 `winget` 官方清单静默安装 + 版本核验；涉及提权/第三方安装包时自动触发 Tier 2 审批。
-2. **真实浏览器长周期调研与周报产出**（[presets/browser-research-report.json](presets/browser-research-report.json)）：通过 CDP 驱动真实 Chrome/Edge 遍历目标站点、按检查点落盘素材、沉淀结构化报告。
-3. **合规账号内容辅助运营**（[presets/account-content-ops.json](presets/account-content-ops.json)）：面向本人/团队自有授权账号的选题整理、素材与草稿准备、人工复核确认发布及数据复盘；遇登录扫码/人机验证自动触发 HITL 接管，禁止刷量与虚假互动。
-
----
-
-## 工程结构（Bot 2.0 · 5 层 9 Crate Cargo Workspace）
-
-> 严格受自动化防臃肿门禁 [scripts/check-arch.py](scripts/check-arch.py) 保护：生产 `.rs` 文件 ≤ **300 行**（`win32/ffi.rs` ≤ 350 行）、生产函数 ≤ **60 行**、参数 ≤ **6 个**、前端单模块 ≤ **250 行**、除 `bot-store` 外零原始 SQL 泄漏、禁止文本变量直接 `.truncate()` 防中文 UTF-8 panic、单向 DAG 零循环依赖，编译产物仍为单个零外部依赖二进制 `bz-emp` / `bz-emp.exe`。
+> 严格受自动化防臃肿门禁 [scripts/check-arch.py](scripts/check-arch.py) 保护：生产 `.rs` 文件 ≤ **300 行**（`*ffi.rs` ≤ 350 行）、生产函数 ≤ **60 行**、参数 ≤ **6 个**、前端单模块 ≤ **250 行**、除 `bot-store` 外零原始 SQL、禁止文本变量直接 `.truncate()` 防 UTF-8 panic、10 Crate 单向 DAG 零循环依赖，编译产物为单个零外部运行时依赖二进制 `bz-emp` / `bz-emp.exe`。
 
 ```text
 super-ai-employee/
-├── Cargo.toml                     # [workspace] 9 Crate 物理分层，零重型外部运行时依赖
-├── CONSTITUTION.md                # 超级 AI 员工执行宪法与合规红线（含 HITL 人机验证协议）
+├── Cargo.toml                     # [workspace] v2.1.0，10 Crate 物理分层，rustls 纯 Rust TLS
+├── CONSTITUTION.md                # 超级 AI 员工执行宪法与合规红线（v1.1）
 ├── docs/
-│   ├── bot2/                      # Bot 2.0 / 2.1 全套架构蓝图、双脑/虚拟HID/记忆详设与 Phase 0~9 研发计划
-│   └── mcp-tools-and-api.md       # 17 个已注册 bzemp_* MCP 工具契约与本地控制台 HTTP API 参考
+│   ├── bot2/                      # Bot 2.0 / 2.1 完整架构蓝图与 Phase 0~9 研发计划
+│   └── mcp-tools-and-api.md       # 18 个 bzemp_* MCP 工具契约与全部 HTTP API 参考
+├── drivers/bz-vhid/               # [可选 Level 1] Windows UMDF2 + VHF 纯软件复合虚拟 HID 驱动开发套件
 ├── expert/                        # 百智办公专家包源码（expert.json / mcp.json / agent/expert.md）
 ├── presets/                       # 长任务预设与 SOP 模板
-├── scripts/
-│   ├── check-arch.py              # Bot 2.0 自动化防臃肿、UTF-8 截断与架构 DAG 门禁
-│   ├── build-unix.sh              # macOS/Linux 离线构建与测试
-│   ├── build-windows.ps1          # Windows 原生构建、隔离仿真单测、Clippy 与专家包 ZIP 打包
-│   └── start-windows.ps1          # Windows 正式桌面交互会话一键启动
+├── scripts/                       # check-arch.py / build-unix.sh / build-windows.ps1 / start-windows.ps1
 └── crates/
-    ├── bot-core/                  # [L0] 强类型 ID、时间、UTF-8/路径安全工具、TaskStatus、RiskTier、ToolSpec
-    ├── bot-store/                 # [L1] SQLite WAL 10 表迁移与 9 个原子化 Repository（含 SAVEPOINT FTS5 同步）
+    ├── bot-core/                  # [L0] 强类型 ID、时间、UTF-8/路径安全、BrainProvider/ToolExecutor 契约
+    ├── bot-store/                 # [L1] SQLite WAL 14 表迁移与 11 个原子化 Repository（含 episodes/vectors/goals）
     ├── bot-policy/                # [L1] 无状态 Tier 0~3 确定性策略引擎、防绕过 Shell 分类与合规红线守卫
-    ├── bot-vault/                 # [L1] AES-256-GCM 盲填保险箱（Windows BCryptGenRandom + 严格防钓鱼白名单）
-    ├── bot-desktop/               # [L2] Win32 8 子模块 + proc_exec 防管道死锁执行器 + UIA + SoM + Mock
-    ├── bot-browser/               # [L2] 真实 Chrome/Edge CDP 5 子模块（协议白名单 + React/Vue 表单输入）
-    ├── bot-baizhi/                # [L3] 百智办公 monkeyai-mcp 5 子模块连接器与 512KiB/401 兜底轮询
-    ├── bot-runtime/               # [L3] ToolPipeline（17 工具 7 域插件）+ 9 域长任务编排服务
-    └── bot-app/                   # [L4] 单二进制 bz-emp（共享 Arc<Runtime> Web 网关 / 非阻塞派单 / 8 文件前端 / CLI / MCP）
+    ├── bot-vault/                 # [L1] AES-256-GCM + Windows DPAPI 盲填保险箱与反钓鱼白名单
+    ├── bot-desktop/               # [L2] Win32 9 子模块（常驻 STA UIA/VHF 驱动客户端）+ 拟人动力学 + SoM + Mock
+    ├── bot-browser/               # [L2] 真实 Chrome/Edge CDP 5 子模块（含注册表探测与协议白名单）
+    ├── bot-brain/                 # [L3] 自有 OpenAI 兼容 LLM/VLM 大脑、dHash 帧去重、滚动压缩与双脑路由器
+    ├── bot-baizhi/                # [L3] 百智办公 monkeyai-mcp 5 子模块可选连接器与 512KiB 兜底轮询
+    ├── bot-runtime/               # [L3] ToolPipeline（18 工具 8 域插件）+ 14 域编排/记忆/GC/GoalGraph/故障分级服务
+    └── bot-app/                   # [L4] 单二进制 bz-emp（Web 网关 / 9 文件前端 / CLI / 支持内联图片的 MCP）
 ```
 
 ---
 
 ## 文档导航
 
-- **[Bot 2.0 / 2.1 研发计划与架构设计总览（唯一权威架构文档）](docs/bot2/README.md)**：
+- **[Bot 2.0 / 2.1 研发计划与架构设计总览](docs/bot2/README.md)**：
   - [01 · 架构蓝图与 5 层 Crate 契约](docs/bot2/01-architecture-blueprint.md)
   - [02 · 模块化设计与防臃肿工程规范](docs/bot2/02-modularity-and-anti-bloat.md)
   - [03 · Windows 正式桌面与真实浏览器引擎设计](docs/bot2/03-windows-execution-engine.md)

@@ -63,6 +63,8 @@ pub fn create_task(store: &Store, arg: &Value) -> Result<Value> {
         "task.created",
         &json!({"name": name, "category": category, "project_id": project_id}),
     );
+    drop(conn);
+    let _ = super::goal_svc::init_goal_graph(store, &id, category, goal);
     get_task_detail(store, &id)
 }
 

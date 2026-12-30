@@ -28,6 +28,7 @@
         (ov.human_lock_active ? ' [键鼠已锁定-待人工接管]' : '');
       window.BzGovernanceView.renderHitlBanner(ov.open_takeover, refreshAll);
       await window.BzTasksView.render(refreshAll);
+      await window.BzBrainInputView.render();
       await window.BzGovernanceView.render(refreshAll);
       await window.BzDesktopView.refreshWindows();
       await window.BzVaultMemoryView.render();
@@ -50,7 +51,7 @@
       document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const target = btn.dataset.tab;
-      ['tasks', 'approvals', 'desktop', 'vault', 'memory', 'events'].forEach(t => {
+      ['tasks', 'brain', 'approvals', 'desktop', 'vault', 'memory', 'events'].forEach(t => {
         $('tab-' + t).classList.toggle('hidden', t !== target);
       });
       refreshAll(false);
@@ -58,6 +59,7 @@
   });
 
   window.BzTasksView.bindActions(() => refreshAll(false));
+  window.BzBrainInputView.bindActions(() => refreshAll(false));
   window.BzDesktopView.bindActions();
   window.BzVaultMemoryView.bindActions(() => refreshAll(false));
   loadBaizhi();

@@ -17,6 +17,7 @@ pub struct TakeoverInput<'a> {
 
 /// 发起 HITL 人工接管（人机验证/扫码登录/2FA/支付唯一合规通道）：幂等防重 + 抓屏 + 激活 Human-Lock。
 pub fn request_human_takeover(rt: &Runtime, req: &TakeoverInput<'_>) -> Result<Value> {
+    rt.driver.set_human_lock(true);
     let tid = if req.task_id.trim().is_empty() { "adhoc" } else { req.task_id.trim() };
     let conn = rt.store.open()?;
     if let Some((existing_id, shot)) = repo::takeovers::find_open_for_task(&conn, tid) {
@@ -74,6 +75,19 @@ fn persist_open_takeover(
             &format!("等待人工接管({})：{}", req.reason_kind, req.summary),
         );
     }
+    let _ = repo::episodes::insert(
+        &conn,
+        &repo::episodes::NewEpisode {
+            task_id: tid,
+            app_or_domain: if !req.url.trim().is_empty() { req.url } else { req.window_title },
+            what_seen: req.summary,
+            what_done: &format!("触发人工接管({})并锁定自动化输入", req.reason_kind),
+            outcome: "hitl",
+            entities: &[req.reason_kind.to_string()],
+            screen_dhash: "",
+            thumb_path: shot_path,
+        },
+    );
     let _ = repo::events::append(
         &conn,
         tid,
@@ -147,6 +161,19 @@ pub fn resolve_human_takeover(store: &Store, takeover_id: &str, human_note: &str
         );
     }
     let still_locked = repo::takeovers::find_any_open(&conn)?.is_some();
+    let _ = repo::episodes::insert(
+        &conn,
+        &repo::episodes::NewEpisode {
+            task_id: &task_id,
+            app_or_domain: "desktop",
+            what_seen: "人工接管处理完成",
+            what_done: human_note,
+            outcome: "ok",
+            entities: &["hitl_resolved".into()],
+            screen_dhash: "",
+            thumb_path: "",
+        },
+    );
     let _ = repo::events::append(
         &conn,
         &task_id,

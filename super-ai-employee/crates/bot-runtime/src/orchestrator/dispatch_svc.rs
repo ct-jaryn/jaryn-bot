@@ -1,11 +1,13 @@
 use super::{
-    prompt_builder::build_dispatch_prompt, scheduler::compute_next_due, task_svc::get_task_detail,
+    native_runner::run_native_cycle, prompt_builder::build_dispatch_prompt,
+    scheduler::compute_next_due, task_svc::get_task_detail,
 };
-use anyhow::{ensure, Result};
+use anyhow::{bail, ensure, Result};
 use bot_baizhi::{
-    default_bin, dispatch_or_continue, wait_desktop_session_idle, wait_project_sessions_free,
-    DispatchRequest, TransportMode, WaitIdleOutcome,
+    default_bin, dispatch_or_continue, status as baizhi_status, wait_desktop_session_idle,
+    wait_project_sessions_free, DispatchRequest, TransportMode, WaitIdleOutcome,
 };
+use bot_brain::{load_brain_config, resolve_effective_brain, EffectiveBrain};
 use bot_core::{gen_id, now, TaskStatus};
 use bot_store::{repo, Store};
 use serde_json::{json, Value};
@@ -25,8 +27,13 @@ impl Drop for TaskRunGuard {
     }
 }
 
-/// 将指定任务通过 `bot-baizhi` 派发或续接到本机百智办公执行。
+/// 兼容入口：前台手动派发指定任务（按双脑路由自动选择自有 LLM/VLM 或百智办公）。
 pub fn dispatch_task_to_baizhi(store: &Store, task_id: &str) -> Result<Value> {
+    dispatch_task(store, task_id, false)
+}
+
+/// 统一双脑派发入口：支持 `is_background` 透传、自有 LLM/VLM 自主闭环、百智回退与 60s 短心跳租约。
+pub fn dispatch_task(store: &Store, task_id: &str, is_background: bool) -> Result<Value> {
     let _guard = acquire_task_guard(task_id)?;
     let detail = get_task_detail(store, task_id)?;
     let st = detail["status"].as_str().unwrap_or("");
@@ -35,26 +42,67 @@ pub fn dispatch_task_to_baizhi(store: &Store, task_id: &str) -> Result<Value> {
         "任务 {task_id} 当前状态为 {st}，请先处理人工接管或审批单"
     );
 
+    let cfg = load_brain_config(store.root());
+    let bin = if cfg.brain.baizhi.bin_path.trim().is_empty() {
+        default_bin()
+    } else {
+        cfg.brain.baizhi.bin_path.clone()
+    };
+    let baizhi_ok = cfg.brain.baizhi.enabled && baizhi_status(&bin, None).is_ok();
+    let eff = resolve_effective_brain(&cfg, baizhi_ok);
+
+    if eff.uses_native_primary() {
+        claim_task_lease(store, task_id, cfg.brain.heartbeat_lease_secs.clamp(30, 600))?;
+        match run_native_cycle(store, &detail, &cfg, is_background) {
+            Ok(v) => return Ok(v),
+            Err(e) if cfg.brain.fallback_to_baizhi_on_quota && baizhi_ok => {
+                let conn = store.open()?;
+                let _ = repo::events::append(
+                    &conn,
+                    task_id,
+                    "orchestrator",
+                    "brain.fallback_to_baizhi",
+                    &json!({"reason": e.to_string()}),
+                );
+            }
+            Err(e) => {
+                record_dispatch_error(store, &detail, task_id, &e)?;
+                return Err(e);
+            }
+        }
+    } else if eff == EffectiveBrain::Degraded {
+        bail!("未配置可用大脑：请设置 BZ_EMP_LLM_API_KEY（或在 brain.toml 配置本地模型），或安装并启动百智办公");
+    }
+
+    dispatch_via_baizhi(store, &detail, task_id, &bin, cfg.brain.heartbeat_lease_secs.clamp(30, 600))
+}
+
+fn dispatch_via_baizhi(
+    store: &Store,
+    detail: &Value,
+    task_id: &str,
+    bin: &str,
+    lease_ttl: i64,
+) -> Result<Value> {
     let pid = detail["baizhi_project_id"].as_str().filter(|s| !s.is_empty());
     let pname = detail["baizhi_project_name"].as_str().filter(|s| !s.is_empty());
     let sid = detail["baizhi_session_id"].as_str().filter(|s| !s.is_empty());
     let model = detail["model"].as_str().filter(|s| !s.is_empty());
     let transport = if pid.is_some() || pname.is_some() { TransportMode::DesktopNative } else { TransportMode::Cli };
-    let bin = default_bin();
     let work_dir = store.root().join("workspaces").join(task_id);
     std::fs::create_dir_all(&work_dir)?;
     let cwd_str = work_dir.to_string_lossy().to_string();
 
-    // 并发守卫必须在抢占 running 租约之前执行，避免等待超时把任务遗留在 running 状态
     if transport == TransportMode::DesktopNative {
-        guard_desktop_concurrency(store, task_id, &bin, &cwd_str, pid, sid)?;
+        guard_desktop_concurrency(store, task_id, bin, &cwd_str, pid, sid)?;
     }
 
-    claim_task_lease(store, task_id)?;
+    claim_task_lease(store, task_id, lease_ttl.max(300))?;
     let prompt = build_dispatch_prompt(store, task_id)?;
+    let timeout_secs = detail["budget"]["max_wall_secs"].as_u64().unwrap_or(1800).clamp(60, 7200);
 
     match dispatch_or_continue(&DispatchRequest {
-        bin: &bin,
+        bin,
         transport,
         project_id: pid,
         project_name: pname,
@@ -62,12 +110,12 @@ pub fn dispatch_task_to_baizhi(store: &Store, task_id: &str) -> Result<Value> {
         cwd: Some(&cwd_str),
         model,
         prompt: &prompt,
-        context: "由 baizhi-employee Bot 2.0 Rust 引擎调度驱动的正式 Windows 桌面长任务",
-        timeout_secs: 1800,
+        context: "由 baizhi-employee Bot 2.1 Rust 引擎调度驱动的正式 Windows 桌面长任务",
+        timeout_secs,
     }) {
-        Ok(res) => finalize_success(store, &detail, &bin, &cwd_str, pid.unwrap_or(""), res),
+        Ok(res) => finalize_success(store, detail, bin, &cwd_str, pid.unwrap_or(""), res),
         Err(e) => {
-            record_dispatch_error(store, &detail, task_id, &e)?;
+            record_dispatch_error(store, detail, task_id, &e)?;
             Err(e)
         }
     }
@@ -82,16 +130,16 @@ fn acquire_task_guard(task_id: &str) -> Result<TaskRunGuard> {
     Ok(TaskRunGuard(task_id.to_string()))
 }
 
-fn claim_task_lease(store: &Store, task_id: &str) -> Result<()> {
+fn claim_task_lease(store: &Store, task_id: &str, ttl_secs: i64) -> Result<()> {
     let lease_id = gen_id("lease");
     let conn = store.open()?;
-    repo::tasks::claim_lease(&conn, task_id, &lease_id, 3600)?;
+    repo::tasks::claim_lease(&conn, task_id, &lease_id, ttl_secs)?;
     let _ = repo::events::append(
         &conn,
         task_id,
         "orchestrator",
         "task.dispatched",
-        &json!({"lease_id": lease_id}),
+        &json!({"lease_id": lease_id, "ttl_secs": ttl_secs}),
     );
     Ok(())
 }
@@ -119,16 +167,7 @@ fn guard_desktop_concurrency(
 }
 
 fn record_dispatch_error(store: &Store, detail: &Value, task_id: &str, err: &anyhow::Error) -> Result<()> {
-    let conn = store.open()?;
-    let max_fail = detail["budget"]["max_failures"].as_i64().unwrap_or(3);
-    let failures = repo::tasks::record_failure(&conn, task_id, max_fail, &format!("派单失败：{err}"))?;
-    let _ = repo::events::append(
-        &conn,
-        task_id,
-        "orchestrator",
-        "task.dispatch_failed",
-        &json!({"error": err.to_string(), "failures": failures}),
-    );
+    let _ = super::triage::apply_fault_triage(store, detail, task_id, &err.to_string())?;
     Ok(())
 }
 
@@ -216,6 +255,9 @@ fn finalize_success(
         "task.round_finished",
         &json!({"session_id": res.session_id, "receipt_fallback": res.receipt_fallback, "stalled": stalled_note.is_some()}),
     );
+    drop(conn);
+    let preview_obs: String = res.text.chars().take(200).collect();
+    let _ = super::goal_svc::advance_active_node(store, task_id, &preview_obs, stalled_note.is_none());
     Ok(json!({
         "ok": stalled_note.is_none(),
         "task_id": task_id,

@@ -20,7 +20,10 @@ pub fn handle(rt: &Runtime, method: &str, route: &str, body: &Value) -> Result<V
         ("POST", "/api/takeovers/resolve") => {
             let tid = body["takeover_id"].as_str().context("缺少 takeover_id")?;
             let note = body["human_note"].as_str().unwrap_or("人类已在桌面完成验证");
-            hitl_svc::resolve_human_takeover(&rt.store, tid, note)
+            let res = hitl_svc::resolve_human_takeover(&rt.store, tid, note)?;
+            let still_locked = res["human_lock_active"].as_bool().unwrap_or(false);
+            rt.driver.set_human_lock(still_locked);
+            Ok(res)
         }
         ("GET", "/api/policies") => {
             let conn = rt.store.open()?;

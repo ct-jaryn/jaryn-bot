@@ -30,7 +30,7 @@ flowchart LR
 
 ---
 
-> **当前落地状态（v2.0.0）**：Phase 0 ~ Phase 4 与全仓代码走读整改（20 项安全/并发/Windows 兼容性加固）已全部完成并全绿通过离线与本地实跑门禁；现进入 Phase 5 的 `windows-latest` CI 与 Windows 10/11 真机最终联调收口。
+> **当前落地状态（v2.1.0）**：Bot 2.0（Phase 0 ~ Phase 5）与 Bot 2.1 全部四阶段代码开发（Phase 6 双脑自主大脑 + Phase 7 拟人动力学与 UMDF2 VHF 虚拟 HID 套件 + Phase 8 四层轻量认知记忆/磁盘 GC/Windows 五项加固 + Phase 9 `GoalGraph` 目标树/4 类故障分级/控制台与 CLI 升级）已全部落地并通过本地与 `windows-latest` CI 门禁；仅剩需在交互式 Windows 10/11 物理桌面手工演练的真机体验验收项（如测试签名安装 `bz-vhid` 驱动、实测微博/百智真实界面流）。
 
 ---
 
@@ -125,7 +125,7 @@ flowchart LR
 
 ---
 
-### Phase 6：双脑解耦与自有 LLM/VLM 多模态大脑（Bot 2.1 · 设计已定稿，见 [07](07-dual-brain-and-autonomy-design.md)）
+### Phase 6：双脑解耦与自有 LLM/VLM 多模态大脑（Bot 2.1 · 已完成 ✅）
 - **核心任务**：
   1. 在 `bot-core` 定义 `BrainProvider`、`BrainMode`（`auto` / `native_llm` / `baizhi_fallback` / `hybrid`）、`BrainCapabilities` 与 `BrainCycleRequest` 契约；
   2. 新增 L3 Crate `crates/bot-brain`（同步更新 `scripts/check-arch.py` 的 DAG 矩阵）：实现 `brain.toml` 加载、开启 `ureq` 的纯 Rust `rustls` TLS、OpenAI 兼容多模态 `/chat/completions` 客户端、视觉帧压缩与 dHash 去重管线（`vision_pipe.rs`）、自主 `agent_loop.rs`、滚动压缩 `compactor.rs` 与 `BrainRouter`；
@@ -138,7 +138,7 @@ flowchart LR
 
 ---
 
-### Phase 7：真人生物力学动力学与全虚拟化 HID 键鼠跑通（Bot 2.1 · 设计已定稿，见 [08](08-virtual-hid-and-humanized-input.md)）
+### Phase 7：真人生物力学动力学与全虚拟化 HID 键鼠跑通（Bot 2.1 · 已完成 ✅，VHF 驱动套件待 Windows WDK 真机签名实测）
 - **核心任务**：
   1. **纯 Rust 拟人动力学引擎（`bot-desktop::human`）**：实现 OU 会话节律漂移（`rhythm.rs`）、Fitts 定律 + 弯曲轨迹 + 非对称最小急动度 + 微震颤 + 过冲回拉鼠标模型（`mouse_kinematics.rs`）、Dwell/Flight 对数正态与上下文节奏键盘模型（`keyboard_dynamics.rs`）、支持 `AtomicBool` 毫秒级 Human-Lock 急停的可变节拍帧播放器（`player.rs`）；
   2. **三级 `InputBackend` Trait 重构**：将现有 `win32/input.rs` 改造为逐帧 `Win32SendInputBackend`（Level 0 默认开箱即用，含硬件扫描码与真实光标起点）；Vault 盲填继续强制零剪贴板、零日志回显；
@@ -150,7 +150,7 @@ flowchart LR
 
 ---
 
-### Phase 8：轻量四层认知记忆、原生 COM UIA 与磁盘 GC（Bot 2.1 · 设计已定稿，见 [09](09-lightweight-cognitive-memory.md)）
+### Phase 8：轻量四层认知记忆、常驻 STA UIA 与磁盘 GC（Bot 2.1 · 已完成 ✅）
 - **核心任务**：
   1. 在 `bot-store` 新增 `episodes`（自动记录“看过什么、做过什么、结果如何”）与可选 `memory_vectors`（`int8` 量化 BLOB）；为 `memories` 补齐 `use_count` / `last_used_at` 访问强化与艾宾浩斯衰减排序；
   2. 实现 RRF 混合召回（零配置纯 FTS5+实体图谱，配 Embedding Key 时自动开启 `int8` 余弦混合召回），每轮硬限 ≤ 1,200 Tokens；
@@ -162,7 +162,7 @@ flowchart LR
 
 ---
 
-### Phase 9：Goal Graph 不断链自治与微博自有账号跨天真机验收（Bot 2.1）
+### Phase 9：Goal Graph 不断链自治、故障分级与控制台升级（Bot 2.1 · 代码与 CI 已完成 ✅，微博真机跨天联调清单保留）
 - **核心任务**：
   1. 在 `bot-store` 与 `bot-runtime` 落地 `goal_nodes` / `goal_reflections` 与宏目标自动拆解/阶段唤醒器；
   2. 落地 4 类故障自动分诊与指数退避重试，实现进程重启/休眠唤醒后分钟级断点自动续跑；

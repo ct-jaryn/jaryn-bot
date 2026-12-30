@@ -7,13 +7,14 @@ members = [
     "crates/bot-desktop",
     "crates/bot-browser",
     "crates/bot-baizhi",
+    "crates/bot-brain",
     "crates/bot-runtime",
     "crates/bot-app",
 ]
 resolver = "2"
 
 [workspace.package]
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 
@@ -23,7 +24,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 tiny_http = "0.12"
-ureq = { version = "2.12", default-features = false, features = ["json"] }
+ureq = { version = "2.12", default-features = false, features = ["json", "tls"] }
+toml = "0.8"
 sha2 = "0.10"
 aes-gcm = "0.10"
 base64 = "0.22"

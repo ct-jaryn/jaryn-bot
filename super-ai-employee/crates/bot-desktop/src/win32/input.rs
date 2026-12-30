@@ -1,8 +1,26 @@
 use super::ffi;
-use crate::driver::{map_key_to_vk, normalize_virtual_desktop_coord};
-use anyhow::{bail, ensure, Context, Result};
-use bot_core::{KeyboardAction, MouseAction, Rect};
+use crate::{
+    driver::normalize_virtual_desktop_coord,
+    input_backend::{InputBackend, InputBackendCaps, MouseBtn},
+};
+use anyhow::{bail, ensure, Result};
+use bot_core::Rect;
 use std::{mem::size_of, ptr, thread, time::Duration};
+
+/// Level 0 原子输入后端：封装 Win32 `SendInput` + 硬件扫描码映射 + 剪贴板安全通道 + 紧急全键释放。
+pub struct Win32SendInputBackend;
+
+impl Win32SendInputBackend {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Default for Win32SendInputBackend {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 fn send_inputs(inputs: &[ffi::Input]) -> Result<()> {
     if inputs.is_empty() {
@@ -37,126 +55,99 @@ fn key_ev(vk: u16, scan: u16, flags: u32) -> ffi::Input {
     }
 }
 
-pub(super) fn mouse_action(bounds: Rect, action: &MouseAction) -> Result<String> {
-    let abs = ffi::MOUSEEVENTF_ABSOLUTE | ffi::MOUSEEVENTF_VIRTUALDESK;
-    match action.action.as_str() {
-        "move" => {
-            let (nx, ny) = norm_pt(action.x, action.y, bounds)?;
-            send_inputs(&[mouse_ev(nx, ny, 0, abs | ffi::MOUSEEVENTF_MOVE)])?;
-            Ok(format!("鼠标已移动至 ({:?}, {:?})", action.x, action.y))
+impl InputBackend for Win32SendInputBackend {
+    fn caps(&self) -> InputBackendCaps {
+        InputBackendCaps {
+            name: "win32-sendinput",
+            level: 0,
+            is_hardware_level: false,
+            supports_unicode: true,
+            supports_rel_mouse: true,
+            supports_abs_mouse: true,
         }
-        "click" => {
-            let (nx, ny) = norm_pt(action.x, action.y, bounds)?;
-            send_click(nx, ny, abs, ffi::MOUSEEVENTF_LEFTDOWN, ffi::MOUSEEVENTF_LEFTUP)?;
-            Ok(format!("已在 ({:?}, {:?}) 单击左键", action.x, action.y))
+    }
+
+    fn cursor_pos(&self) -> Result<(i32, i32)> {
+        let mut pt = ffi::Point::default();
+        let ok = unsafe { ffi::GetCursorPos(&mut pt) };
+        ensure!(ok != 0, "GetCursorPos 失败");
+        Ok((pt.x, pt.y))
+    }
+
+    fn move_abs(&self, x: i32, y: i32, bounds: Rect) -> Result<()> {
+        let (nx, ny) = normalize_virtual_desktop_coord(x, y, bounds);
+        let flags = ffi::MOUSEEVENTF_ABSOLUTE | ffi::MOUSEEVENTF_VIRTUALDESK | ffi::MOUSEEVENTF_MOVE;
+        send_inputs(&[mouse_ev(nx, ny, 0, flags)])
+    }
+
+    fn move_rel(&self, dx: i32, dy: i32) -> Result<()> {
+        send_inputs(&[mouse_ev(dx, dy, 0, ffi::MOUSEEVENTF_MOVE)])
+    }
+
+    fn mouse_button(&self, btn: MouseBtn, down: bool) -> Result<()> {
+        let flag = match (btn, down) {
+            (MouseBtn::Left, true) => ffi::MOUSEEVENTF_LEFTDOWN,
+            (MouseBtn::Left, false) => ffi::MOUSEEVENTF_LEFTUP,
+            (MouseBtn::Right, true) => ffi::MOUSEEVENTF_RIGHTDOWN,
+            (MouseBtn::Right, false) => ffi::MOUSEEVENTF_RIGHTUP,
+            (MouseBtn::Middle, true) => ffi::MOUSEEVENTF_MIDDLEDOWN,
+            (MouseBtn::Middle, false) => ffi::MOUSEEVENTF_MIDDLEUP,
+        };
+        send_inputs(&[mouse_ev(0, 0, 0, flag)])
+    }
+
+    fn scroll_wheel(&self, delta: i32) -> Result<()> {
+        send_inputs(&[mouse_ev(0, 0, delta as u32, ffi::MOUSEEVENTF_WHEEL)])
+    }
+
+    fn key_vk(&self, vk: u16, down: bool) -> Result<()> {
+        let scan = unsafe { ffi::MapVirtualKeyW(vk as u32, ffi::MAPVK_VK_TO_VSC) as u16 };
+        let mut flags = if down { 0 } else { ffi::KEYEVENTF_KEYUP };
+        if scan != 0 {
+            flags |= ffi::KEYEVENTF_SCANCODE;
         }
-        "double_click" => {
-            let (nx, ny) = norm_pt(action.x, action.y, bounds)?;
-            send_click(nx, ny, abs, ffi::MOUSEEVENTF_LEFTDOWN, ffi::MOUSEEVENTF_LEFTUP)?;
-            thread::sleep(Duration::from_millis(60));
-            send_click(nx, ny, abs, ffi::MOUSEEVENTF_LEFTDOWN, ffi::MOUSEEVENTF_LEFTUP)?;
-            Ok(format!("已在 ({:?}, {:?}) 双击左键", action.x, action.y))
+        send_inputs(&[key_ev(vk, scan, flags)])
+    }
+
+    fn key_unicode(&self, ch: char) -> Result<()> {
+        let mut buf = [0u16; 2];
+        let units = ch.encode_utf16(&mut buf);
+        let mut inputs = Vec::with_capacity(units.len() * 2);
+        for &u in units.iter() {
+            inputs.push(key_ev(0, u, ffi::KEYEVENTF_UNICODE));
+            inputs.push(key_ev(0, u, ffi::KEYEVENTF_UNICODE | ffi::KEYEVENTF_KEYUP));
         }
-        "right_click" => {
-            let (nx, ny) = norm_pt(action.x, action.y, bounds)?;
-            send_click(nx, ny, abs, ffi::MOUSEEVENTF_RIGHTDOWN, ffi::MOUSEEVENTF_RIGHTUP)?;
-            Ok(format!("已在 ({:?}, {:?}) 单击右键", action.x, action.y))
+        send_inputs(&inputs)
+    }
+
+    fn paste_clipboard_text(&self, text: &str) -> Result<()> {
+        let prev = read_clipboard_utf16();
+        write_clipboard_utf16(text)?;
+        let res = send_inputs(&[
+            key_ev(0x11, 0, 0),
+            key_ev(0x56, 0, 0),
+            key_ev(0x56, 0, ffi::KEYEVENTF_KEYUP),
+            key_ev(0x11, 0, ffi::KEYEVENTF_KEYUP),
+        ]);
+        thread::sleep(Duration::from_millis(50));
+        if let Some(old) = prev {
+            let _ = write_clipboard_utf16(&old);
         }
-        "drag" => send_drag(bounds, action, abs),
-        "scroll" => {
-            let delta = action.delta_y.unwrap_or(-360);
-            send_inputs(&[mouse_ev(0, 0, delta as u32, ffi::MOUSEEVENTF_WHEEL)])?;
-            Ok(format!("已滚动鼠标滚轮 delta={delta}"))
+        res
+    }
+
+    fn release_all(&self) -> Result<()> {
+        let mut inputs = vec![
+            mouse_ev(0, 0, 0, ffi::MOUSEEVENTF_LEFTUP),
+            mouse_ev(0, 0, 0, ffi::MOUSEEVENTF_RIGHTUP),
+            mouse_ev(0, 0, 0, ffi::MOUSEEVENTF_MIDDLEUP),
+        ];
+        for vk in [0x10u16, 0x11, 0x12, 0x5B, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5] {
+            inputs.push(key_ev(vk, 0, ffi::KEYEVENTF_KEYUP));
         }
-        other => bail!("不支持的鼠标操作：{other}"),
+        let _ = send_inputs(&inputs);
+        Ok(())
     }
-}
-
-fn norm_pt(x: Option<i32>, y: Option<i32>, bounds: Rect) -> Result<(i32, i32)> {
-    Ok(normalize_virtual_desktop_coord(
-        x.context("缺少 x 坐标")?,
-        y.context("缺少 y 坐标")?,
-        bounds,
-    ))
-}
-
-fn send_click(nx: i32, ny: i32, abs: u32, down: u32, up: u32) -> Result<()> {
-    send_inputs(&[
-        mouse_ev(nx, ny, 0, abs | ffi::MOUSEEVENTF_MOVE),
-        mouse_ev(nx, ny, 0, abs | down),
-        mouse_ev(nx, ny, 0, abs | up),
-    ])
-}
-
-fn send_drag(bounds: Rect, action: &MouseAction, abs: u32) -> Result<String> {
-    let (nx1, ny1) = norm_pt(action.x, action.y, bounds)?;
-    let (nx2, ny2) = norm_pt(action.to_x, action.to_y, bounds)?;
-    send_inputs(&[
-        mouse_ev(nx1, ny1, 0, abs | ffi::MOUSEEVENTF_MOVE),
-        mouse_ev(nx1, ny1, 0, abs | ffi::MOUSEEVENTF_LEFTDOWN),
-    ])?;
-    thread::sleep(Duration::from_millis(80));
-    send_inputs(&[
-        mouse_ev(nx2, ny2, 0, abs | ffi::MOUSEEVENTF_MOVE),
-        mouse_ev(nx2, ny2, 0, abs | ffi::MOUSEEVENTF_LEFTUP),
-    ])?;
-    Ok(format!("已从 ({:?},{:?}) 拖拽至 ({:?},{:?})", action.x, action.y, action.to_x, action.to_y))
-}
-
-pub(super) fn keyboard_action(action: &KeyboardAction) -> Result<String> {
-    match action.action.as_str() {
-        "type_text" => {
-            let text = action.text.as_deref().unwrap_or("");
-            // Bot 2.0 双通道中文输入：非密文长文本/多行优先剪贴板原子粘贴；no_clipboard=true（Vault 盲填）强制直走 Unicode 防剪贴板留痕
-            if !action.no_clipboard
-                && (text.chars().count() > 64 || text.contains('\n'))
-                && paste_via_clipboard(text).is_ok()
-            {
-                return Ok(format!("已通过剪贴板安全通道粘贴 {} 个字符", text.chars().count()));
-            }
-            type_unicode_chars(text)?;
-            Ok(format!("已通过 Unicode 通道输入 {} 个字符", text.chars().count()))
-        }
-        "hotkey" | "key_press" => send_hotkey(&action.keys),
-        other => bail!("不支持的键盘操作：{other}"),
-    }
-}
-
-fn type_unicode_chars(text: &str) -> Result<()> {
-    let mut inputs = Vec::with_capacity(text.len() * 2);
-    for unit in text.encode_utf16() {
-        inputs.push(key_ev(0, unit, ffi::KEYEVENTF_UNICODE));
-        inputs.push(key_ev(0, unit, ffi::KEYEVENTF_UNICODE | ffi::KEYEVENTF_KEYUP));
-    }
-    send_inputs(&inputs)
-}
-
-fn send_hotkey(keys: &[String]) -> Result<String> {
-    ensure!(!keys.is_empty(), "keys 不能为空");
-    let mut vks = Vec::with_capacity(keys.len());
-    for k in keys {
-        vks.push(map_key_to_vk(k).with_context(|| format!("未知虚拟键名：{k}"))?);
-    }
-    let mut inputs = Vec::with_capacity(vks.len() * 2);
-    for &vk in &vks {
-        inputs.push(key_ev(vk, 0, 0));
-    }
-    for &vk in vks.iter().rev() {
-        inputs.push(key_ev(vk, 0, ffi::KEYEVENTF_KEYUP));
-    }
-    send_inputs(&inputs)?;
-    Ok(format!("已发送按键组合 {keys:?}"))
-}
-
-fn paste_via_clipboard(text: &str) -> Result<()> {
-    let prev = read_clipboard_utf16();
-    write_clipboard_utf16(text)?;
-    let paste_res = send_hotkey(&["ctrl".to_string(), "v".to_string()]);
-    thread::sleep(Duration::from_millis(50));
-    if let Some(old) = prev {
-        let _ = write_clipboard_utf16(&old);
-    }
-    paste_res.map(|_| ())
 }
 
 fn read_clipboard_utf16() -> Option<String> {

@@ -2,7 +2,7 @@ use super::extract_query_param;
 use anyhow::{Context, Result};
 use bot_baizhi::{default_bin, list_projects_and_models};
 use bot_runtime::{
-    orchestrator::{skill_svc, task_svc},
+    orchestrator::{gc_svc, memory_svc, skill_svc, task_svc},
     vault_svc::{self, PutSecretInput},
     Runtime,
 };
@@ -21,6 +21,21 @@ pub fn try_handle(rt: &Runtime, method: &str, route: &str, body: &Value) -> Resu
             let removed = vault_svc::remove_secret(&rt.store, alias)?;
             Ok(Some(json!({"ok": removed, "alias": alias})))
         }
+        ("GET", p) if p == "/api/memory/episodes" || p.starts_with("/api/memory/episodes?") => {
+            let dom = extract_query_param(p, "domain");
+            let q = extract_query_param(p, "q").unwrap_or_default();
+            Ok(Some(json!({"items": memory_svc::list_episodes(&rt.store, dom.as_deref(), &q, 40)?})))
+        }
+        ("POST", "/api/memory/forget") => {
+            let id = body["id"].as_i64().context("缺少记忆整数 id")?;
+            Ok(Some(json!({"ok": memory_svc::forget_memory(&rt.store, id)?, "id": id})))
+        }
+        ("POST", "/api/memory/pin") => {
+            let id = body["id"].as_i64().context("缺少记忆整数 id")?;
+            let pinned = body["pinned"].as_bool().unwrap_or(true);
+            Ok(Some(json!({"ok": memory_svc::pin_memory(&rt.store, id, pinned)?, "id": id, "pinned": pinned})))
+        }
+        ("POST", "/api/maintenance/gc") => Ok(Some(gc_svc::run_disk_gc(&rt.store)?)),
         ("GET", p) if p == "/api/memory" || p.starts_with("/api/memory?") => {
             let q = extract_query_param(p, "q").unwrap_or_default();
             let conn = rt.store.open()?;

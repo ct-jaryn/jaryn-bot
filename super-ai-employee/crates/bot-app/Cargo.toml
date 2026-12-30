@@ -11,6 +11,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 bot-baizhi = { path = "../bot-baizhi" }
+bot-brain = { path = "../bot-brain" }
 bot-browser = { path = "../bot-browser" }
 bot-core = { path = "../bot-core" }
 bot-runtime = { path = "../bot-runtime" }

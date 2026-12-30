@@ -94,11 +94,20 @@ impl ToolHandler for VaultUseTool {
                 )?;
             }
             _ => {
+                // 严禁轻信模型自报 current_app：若系统存在活动前台窗口则强制以真实前台进程名核验应用白名单
+                let detected_app = rt
+                    .driver
+                    .list_windows()
+                    .ok()
+                    .and_then(|wins| wins.into_iter().find(|w| w.active))
+                    .map(|w| w.process_name)
+                    .filter(|s| !s.trim().is_empty());
+                let trusted_app = detected_app.as_deref().or_else(|| args["current_app"].as_str());
                 let secret = vault_svc::resolve_for_blind_fill(
                     &rt.store,
                     alias,
                     args["current_url"].as_str(),
-                    args["current_app"].as_str(),
+                    trusted_app,
                 )?;
                 let mut ka = KeyboardAction {
                     action: "type_text".to_string(),

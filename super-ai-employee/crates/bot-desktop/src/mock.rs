@@ -1,5 +1,7 @@
 use crate::{
     driver::{validate_package_id, DesktopDriver},
+    human::{config::HumanProfile, HumanizedInputEngine},
+    input_backend::MockInputBackend,
     proc_exec::exec_command_with_timeout,
     som::RgbImage,
 };
@@ -11,12 +13,13 @@ use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
     process::Command,
-    sync::Mutex,
+    sync::{Arc, Mutex},
 };
 
 pub struct MockDesktopDriver {
     #[allow(dead_code)]
     root: PathBuf,
+    input: HumanizedInputEngine,
     state: Mutex<MockState>,
 }
 
@@ -28,8 +31,11 @@ struct MockState {
 
 impl MockDesktopDriver {
     pub fn new(root: &Path) -> Self {
+        let backend = Arc::new(MockInputBackend::new(120, 120));
+        let input = HumanizedInputEngine::new_with_profile(root, backend, HumanProfile::InstantTest, 42);
         Self {
             root: root.to_path_buf(),
+            input,
             state: Mutex::new(MockState {
                 windows: default_windows(),
                 installed: vec![
@@ -168,27 +174,35 @@ impl DesktopDriver for MockDesktopDriver {
     }
 
     fn mouse_action(&self, action: &MouseAction) -> Result<String> {
-        let mut g = self.state.lock().map_err(|_| anyhow::anyhow!("锁损坏"))?;
-        let msg = format!(
-            "[mock] mouse {} x={:?} y={:?} to=({:?},{:?}) delta={:?}",
-            action.action, action.x, action.y, action.to_x, action.to_y, action.delta_y
-        );
-        g.action_log.push(msg.clone());
+        self.mouse_action_in_rect(action, None)
+    }
+
+    fn mouse_action_in_rect(&self, action: &MouseAction, target_rect: Option<Rect>) -> Result<String> {
+        let msg = self.input.execute_mouse(action, self.virtual_screen_bounds()?, target_rect)?;
+        if let Ok(mut g) = self.state.lock() {
+            g.action_log.push(msg.clone());
+        }
         Ok(msg)
     }
 
     fn keyboard_action(&self, action: &KeyboardAction) -> Result<String> {
-        let mut g = self.state.lock().map_err(|_| anyhow::anyhow!("锁损坏"))?;
-        let msg = match action.action.as_str() {
-            "type_text" => format!(
-                "[mock] keyboard type_text len={}",
-                action.text.as_deref().unwrap_or("").chars().count()
-            ),
-            "hotkey" | "key_press" => format!("[mock] keyboard {} {:?}", action.action, action.keys),
-            other => bail!("不支持的键盘操作：{other}"),
-        };
-        g.action_log.push(msg.clone());
+        let msg = self.input.execute_keyboard(action)?;
+        if let Ok(mut g) = self.state.lock() {
+            g.action_log.push(msg.clone());
+        }
         Ok(msg)
+    }
+
+    fn set_human_lock(&self, locked: bool) {
+        self.input.set_human_lock(locked);
+    }
+
+    fn input_status(&self) -> Value {
+        self.input.status_json()
+    }
+
+    fn set_input_profile(&self, profile: &str, backend: Option<&str>) -> Result<Value> {
+        self.input.set_profile(profile, backend)
     }
 
     fn software_manage(&self, action: &SoftwareAction) -> Result<Value> {

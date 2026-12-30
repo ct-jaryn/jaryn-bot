@@ -4,32 +4,47 @@ mod input;
 mod shell;
 mod software;
 mod uia;
+mod vhid;
 mod window;
 
-use crate::{driver::DesktopDriver, som::RgbImage};
+use crate::{
+    driver::DesktopDriver,
+    human::{config::load_input_config, HumanizedInputEngine},
+    input_backend::InputBackend,
+    som::RgbImage,
+};
 use anyhow::{ensure, Result};
 use bot_core::{
     KeyboardAction, MouseAction, Rect, ShellOutput, SoftwareAction, UiElement, WindowInfo,
 };
 use serde_json::{json, Value};
-use std::{mem::transmute, path::Path};
+use std::{mem::transmute, path::Path, sync::Arc};
 
-/// 正式 Windows 桌面原生驱动（Per-Monitor DPI v2 + Session 0 自检 + 8 子模块）。
+/// 正式 Windows 桌面原生驱动（Per-Monitor DPI v2 + Session 0 自检 + 三层 InputBackend + 拟人动力学引擎）。
 pub struct Win32DesktopDriver {
     dpi_mode: &'static str,
+    input: HumanizedInputEngine,
 }
 
 impl Win32DesktopDriver {
-    pub fn new() -> Self {
+    pub fn new(root: &Path) -> Self {
         let dpi_mode = enable_best_dpi_awareness();
-        Self { dpi_mode }
+        let backend = select_windows_input_backend(root);
+        let input = HumanizedInputEngine::new(root, backend);
+        Self { dpi_mode, input }
     }
 }
 
-impl Default for Win32DesktopDriver {
-    fn default() -> Self {
-        Self::new()
+fn select_windows_input_backend(root: &Path) -> Arc<dyn InputBackend> {
+    let cfg = load_input_config(root);
+    let pref = cfg.input.backend.trim().to_ascii_lowercase();
+    let want_vhid = matches!(pref.as_str(), "auto" | "virtual_hid_vhf" | "vhid");
+    if want_vhid {
+        if let Some(v) = vhid::VirtualHidVhfBackend::try_open() {
+            return Arc::new(v);
+        }
     }
+    Arc::new(input::Win32SendInputBackend::new())
 }
 
 /// 优先动态启用 Per-Monitor DPI Awareness v2 (-4)，兼容旧版系统自动回退 `SetProcessDPIAware`。
@@ -75,6 +90,7 @@ impl DesktopDriver for Win32DesktopDriver {
             "session_id": sid,
             "interactive_desktop_ok": ok,
             "dpi_awareness": self.dpi_mode,
+            "input": self.input.status_json(),
             "warning": if ok { "" } else { "检测到 Session 0 无头会话，BitBlt 与 SendInput 可能失效，请在交互式桌面启动" }
         })
     }
@@ -114,11 +130,27 @@ impl DesktopDriver for Win32DesktopDriver {
     }
 
     fn mouse_action(&self, action: &MouseAction) -> Result<String> {
-        input::mouse_action(self.virtual_screen_bounds()?, action)
+        self.mouse_action_in_rect(action, None)
+    }
+
+    fn mouse_action_in_rect(&self, action: &MouseAction, target_rect: Option<Rect>) -> Result<String> {
+        self.input.execute_mouse(action, self.virtual_screen_bounds()?, target_rect)
     }
 
     fn keyboard_action(&self, action: &KeyboardAction) -> Result<String> {
-        input::keyboard_action(action)
+        self.input.execute_keyboard(action)
+    }
+
+    fn set_human_lock(&self, locked: bool) {
+        self.input.set_human_lock(locked);
+    }
+
+    fn input_status(&self) -> Value {
+        self.input.status_json()
+    }
+
+    fn set_input_profile(&self, profile: &str, backend: Option<&str>) -> Result<Value> {
+        self.input.set_profile(profile, backend)
     }
 
     fn software_manage(&self, action: &SoftwareAction) -> Result<Value> {

@@ -9,6 +9,7 @@ pub fn resolve_asset(route: &str) -> Option<(&'static str, &'static [u8])> {
         "/assets/views/governance.js" => Some(("application/javascript; charset=utf-8", include_bytes!("../../assets/views/governance.js"))),
         "/assets/views/desktop.js" => Some(("application/javascript; charset=utf-8", include_bytes!("../../assets/views/desktop.js"))),
         "/assets/views/vault_memory.js" => Some(("application/javascript; charset=utf-8", include_bytes!("../../assets/views/vault_memory.js"))),
+        "/assets/views/brain_input.js" => Some(("application/javascript; charset=utf-8", include_bytes!("../../assets/views/brain_input.js"))),
         _ => None,
     }
 }

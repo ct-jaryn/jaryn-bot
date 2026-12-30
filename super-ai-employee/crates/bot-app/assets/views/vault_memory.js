@@ -85,10 +85,39 @@ window.BzVaultMemoryView = (() => {
     clearNode(ml);
     mem.items.forEach(m => {
       const box = mk('div', 'list-item');
-      box.appendChild(mk('strong', '', '[' + m.scope + '] ' + m.key));
+      const row = mk('div', 'row');
+      row.appendChild(mk('strong', '', (m.pinned ? '[置顶] ' : '') + '[' + m.scope + '] ' + m.key));
+      const pbtn = mk('button', 'sec', m.pinned ? '取消置顶' : '置顶');
+      pbtn.onclick = async () => {
+        await api('POST', '/api/memory/pin', { id: m.id, pinned: !m.pinned });
+        toast('已更新置顶状态');
+        render();
+      };
+      const fbtn = mk('button', 'danger', '遗忘');
+      fbtn.onclick = async () => {
+        await api('POST', '/api/memory/forget', { id: m.id });
+        toast('已遗忘记忆 #' + m.id);
+        render();
+      };
+      row.appendChild(pbtn);
+      row.appendChild(fbtn);
+      box.appendChild(row);
       box.appendChild(mk('div', '', m.content));
       ml.appendChild(box);
     });
+
+    const epBox = $('episodeList');
+    if (epBox) {
+      const eps = await api('GET', '/api/memory/episodes?q=' + encodeURIComponent($('memQuery').value || ''));
+      clearNode(epBox);
+      if (!eps.items.length) epBox.appendChild(mk('small', '', '暂无情景记录。'));
+      eps.items.slice(0, 15).forEach(ep => {
+        const box = mk('div', 'list-item');
+        box.appendChild(mk('strong', '', '[' + (ep.app_or_domain || 'desktop') + ' · ' + ep.outcome + '] ' + ep.what_done));
+        box.appendChild(mk('small', '', '见：' + ep.what_seen));
+        epBox.appendChild(box);
+      });
+    }
 
     const sk = await api('GET', '/api/skills');
     const skl = $('skillList');

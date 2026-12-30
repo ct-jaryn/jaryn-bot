@@ -1,9 +1,15 @@
+pub mod brain;
 pub mod desktop_types;
 pub mod ids;
 pub mod risk;
 pub mod text;
 pub mod time;
 pub mod tool;
+
+pub use brain::{
+    BrainCapabilities, BrainCycleOutcome, BrainCycleRequest, BrainHealth, BrainMode, BrainProvider,
+    BrainUsage, CycleEventSink, CycleStepEvent, ToolExecutor,
+};
 
 pub use desktop_types::{
     KeyboardAction, MouseAction, Rect, ShellOutput, SoftwareAction, UiElement, WindowInfo,
