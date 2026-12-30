@@ -192,9 +192,9 @@ mod tests {
             no_clipboard: true,
         })
         .unwrap();
-        let (_, pastes, _, held_btn, held_k) = backend.snapshot();
-        assert_eq!(pastes, 0);
-        assert_eq!((held_btn, held_k), (0, 0));
+        let snap = backend.snapshot();
+        assert_eq!(snap.clipboard_pastes, 0);
+        assert_eq!((snap.held_buttons, snap.held_keys), (0, 0));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -221,9 +221,9 @@ mod tests {
         let elapsed_ms = t_lock.elapsed().as_millis();
         assert!(res.is_err(), "激活 Human-Lock 后轨迹必须中止并返回错误");
         assert!(elapsed_ms <= 30, "急停响应耗时 {elapsed_ms}ms 应处于毫秒级硬实时窗口");
-        let (_, _, rel_cnt, held_btn, held_k) = backend.snapshot();
-        assert!(rel_cnt >= 1, "中止时必须触发 release_all()");
-        assert_eq!((held_btn, held_k), (0, 0));
+        let snap = backend.snapshot();
+        assert!(snap.release_all_count >= 1, "中止时必须触发 release_all()");
+        assert_eq!((snap.held_buttons, snap.held_keys), (0, 0));
     }
 
     #[test]

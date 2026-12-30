@@ -45,6 +45,14 @@ struct EngineState {
     last_stats: Value,
 }
 
+struct MouseCtx {
+    pace: f64,
+    mcfg: config::MouseDynConfig,
+    cur: (i32, i32),
+    to_pt: (i32, i32),
+    target_w: f64,
+}
+
 impl HumanizedInputEngine {
     pub fn new(root: &Path, backend: Arc<dyn InputBackend>) -> Self {
         let cfg = load_input_config(root);
@@ -122,7 +130,7 @@ impl HumanizedInputEngine {
         target_rect: Option<Rect>,
     ) -> Result<String> {
         check_lock_or_abort(self.backend.as_ref(), &self.human_lock)?;
-        let (pace, mcfg, cur, to_pt, target_w) = self.prepare_mouse_ctx(action, bounds, target_rect)?;
+        let MouseCtx { pace, mcfg, cur, to_pt, target_w } = self.prepare_mouse_ctx(action, bounds, target_rect)?;
         match action.action.as_str() {
             "scroll" => {
                 let delta = action.delta_y.unwrap_or(-360);
@@ -162,18 +170,18 @@ impl HumanizedInputEngine {
         action: &MouseAction,
         bounds: Rect,
         target_rect: Option<Rect>,
-    ) -> Result<(f64, config::MouseDynConfig, (i32, i32), (i32, i32), f64)> {
+    ) -> Result<MouseCtx> {
         let mut guard = self.state.lock().map_err(|_| anyhow::anyhow!("锁损坏"))?;
         let st = &mut *guard;
         let pace = st.rhythm.next_pace(&st.cfg.input.rhythm_ou, &mut st.rng);
         let mcfg = st.cfg.input.mouse.clone();
         let cur = self.backend.cursor_pos().unwrap_or((bounds.x + 120, bounds.y + 120));
-        let (pt, tw) = if let Some(r) = target_rect {
+        let (to_pt, target_w) = if let Some(r) = target_rect {
             (sample_point_in_rect(r, &mut st.rng), r.width.min(r.height) as f64)
         } else {
             ((action.x.unwrap_or(cur.0), action.y.unwrap_or(cur.1)), 36.0)
         };
-        Ok((pace, mcfg, cur, pt, tw))
+        Ok(MouseCtx { pace, mcfg, cur, to_pt, target_w })
     }
 
     fn finish_pointer_clicks(&self, op: &str, pace: f64, mcfg: &config::MouseDynConfig) -> Result<()> {

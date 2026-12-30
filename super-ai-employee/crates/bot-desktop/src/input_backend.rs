@@ -65,6 +65,14 @@ pub struct MockInputState {
     pub held_keys: usize,
 }
 
+pub struct MockInputSnapshot {
+    pub move_points: Vec<(i32, i32)>,
+    pub clipboard_pastes: usize,
+    pub release_all_count: usize,
+    pub held_buttons: usize,
+    pub held_keys: usize,
+}
+
 impl MockInputBackend {
     pub fn new(start_x: i32, start_y: i32) -> Self {
         Self {
@@ -75,15 +83,15 @@ impl MockInputBackend {
         }
     }
 
-    pub fn snapshot(&self) -> (Vec<(i32, i32)>, usize, usize, usize, usize) {
+    pub fn snapshot(&self) -> MockInputSnapshot {
         let g = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        (
-            g.move_points.clone(),
-            g.clipboard_pastes,
-            g.release_all_count,
-            g.held_buttons,
-            g.held_keys,
-        )
+        MockInputSnapshot {
+            move_points: g.move_points.clone(),
+            clipboard_pastes: g.clipboard_pastes,
+            release_all_count: g.release_all_count,
+            held_buttons: g.held_buttons,
+            held_keys: g.held_keys,
+        }
     }
 
     pub fn clear_trace(&self) {
