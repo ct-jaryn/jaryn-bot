@@ -105,12 +105,10 @@ fn gc_screenshots(
     let mut reclaimed = 0u64;
     for (path, size, mtime) in entries {
         let expired = cutoff.is_some_and(|c| mtime < c);
-        if expired || total > max_bytes {
-            if fs::remove_file(&path).is_ok() {
-                removed += 1;
-                reclaimed += size;
-                total = total.saturating_sub(size);
-            }
+        if (expired || total > max_bytes) && fs::remove_file(&path).is_ok() {
+            removed += 1;
+            reclaimed += size;
+            total = total.saturating_sub(size);
         }
     }
     (removed, reclaimed)
